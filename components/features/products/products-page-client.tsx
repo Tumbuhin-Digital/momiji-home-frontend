@@ -17,7 +17,12 @@ import {
   Search,
   Upload,
 } from "lucide-react"
-import { parseAsInteger, parseAsString, useQueryState } from "nuqs"
+import {
+  parseAsInteger,
+  parseAsNumberLiteral,
+  parseAsString,
+  useQueryState,
+} from "nuqs"
 
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
@@ -49,6 +54,13 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import dynamic from "next/dynamic"
 
@@ -171,6 +183,10 @@ const searchParser = parseAsString.withDefault("")
 const filterParser = parseAsString.withDefault("all")
 const sortParser = parseAsString.withDefault("name_asc")
 const pageParser = parseAsInteger.withDefault(1)
+const PAGE_SIZES = [15, 25, 50] as const
+const pageSizeParser = parseAsNumberLiteral(PAGE_SIZES).withDefault(
+  PAGE_SIZES[0]
+)
 
 function hasOpenBatches(product: Product) {
   return (
@@ -216,6 +232,7 @@ export default function ProductsPageClient() {
   const [filter, setFilter] = useQueryState("filter", filterParser)
   const [sort, setSort] = useQueryState("sort", sortParser)
   const [page, setPage] = useQueryState("page", pageParser)
+  const [pageSize, setPageSize] = useQueryState("per_page", pageSizeParser)
 
   const [editModalOpen, setEditModalOpen] = useState(false)
   const [linkSkuModalOpen, setLinkSkuModalOpen] = useState(false)
@@ -289,9 +306,10 @@ export default function ProductsPageClient() {
                 : undefined,
     sort: sort || "name_asc",
     page,
-    limit: 10,
+    limit: pageSize,
   })
 
+  const totalProducts = productsQuery.data?.total ?? 0
   const totalPages = productsQuery.data?.totalPages ?? 1
   const paginationItems = useMemo(
     () => buildPaginationWindow(page, totalPages),
@@ -623,7 +641,11 @@ export default function ProductsPageClient() {
           </div>
 
           <div className="overflow-hidden rounded-t-md border border-primary/50 bg-white">
-            <div className="h-[calc(100vh-280px)] overflow-x-auto overflow-y-auto">
+            {/* Remount on page change so the list starts at the top. */}
+            <div
+              key={`${page}-${pageSize}`}
+              className="h-[calc(100vh-280px)] overflow-x-auto overflow-y-auto"
+            >
               <table className="w-full min-w-220 text-left text-sm text-slate-600">
                 <thead className="sticky top-0 z-10 bg-primary text-white">
                   <tr>
@@ -1235,60 +1257,89 @@ export default function ProductsPageClient() {
             </div>
           </div>
 
-          {totalPages > 1 && (
-            <div>
-              <Pagination>
-                <PaginationContent>
-                  <PaginationItem>
-                    <PaginationPrevious
-                      onClick={(e) => {
-                        e.preventDefault()
-                        if (page > 1) setPage(page - 1)
-                      }}
-                      className={
-                        page <= 1
-                          ? "pointer-events-none opacity-50"
-                          : "cursor-pointer"
-                      }
-                    />
-                  </PaginationItem>
+          {totalProducts > PAGE_SIZES[0] && (
+            <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
+              <div className="flex items-center gap-2 text-sm text-neutral-500">
+                <span>Show</span>
+                <Select
+                  value={pageSize}
+                  onValueChange={(value) => {
+                    if (value === null) return
+                    setPageSize(value)
+                    setPage(1)
+                  }}
+                >
+                  <SelectTrigger
+                    aria-label="Products per page"
+                    className="w-20 min-w-20"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PAGE_SIZES.map((size) => (
+                      <SelectItem key={size} value={size}>
+                        {size}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <span>per page</span>
+              </div>
 
-                  {paginationItems.map((item, index) =>
-                    item === "ellipsis" ? (
-                      <PaginationItem key={`ellipsis-${index}`}>
-                        <PaginationEllipsis />
-                      </PaginationItem>
-                    ) : (
-                      <PaginationItem key={item}>
-                        <PaginationLink
-                          onClick={(e) => {
-                            e.preventDefault()
-                            setPage(item)
-                          }}
-                          isActive={page === item}
-                          className="cursor-pointer"
-                        >
-                          {item}
-                        </PaginationLink>
-                      </PaginationItem>
-                    )
-                  )}
+              {totalPages > 1 && (
+                <Pagination className="mx-0 w-auto">
+                  <PaginationContent>
+                    <PaginationItem>
+                      <PaginationPrevious
+                        onClick={(e) => {
+                          e.preventDefault()
+                          if (page > 1) setPage(page - 1)
+                        }}
+                        className={
+                          page <= 1
+                            ? "pointer-events-none opacity-50"
+                            : "cursor-pointer"
+                        }
+                      />
+                    </PaginationItem>
 
-                  <PaginationItem>
-                    <PaginationNext
-                      onClick={(e) => {
-                        e.preventDefault()
-                        if (page < totalPages) setPage(page + 1)
-                      }}
-                      className={
-                        page >= totalPages
-                          ? "pointer-events-none opacity-50"
-                          : "cursor-pointer"
-                      }
-                    />
-                  </PaginationItem>
-                </PaginationContent>
-              </Pagination>
+                    {paginationItems.map((item, index) =>
+                      item === "ellipsis" ? (
+                        <PaginationItem key={`ellipsis-${index}`}>
+                          <PaginationEllipsis />
+                        </PaginationItem>
+                      ) : (
+                        <PaginationItem key={item}>
+                          <PaginationLink
+                            onClick={(e) => {
+                              e.preventDefault()
+                              setPage(item)
+                            }}
+                            isActive={page === item}
+                            className="cursor-pointer"
+                          >
+                            {item}
+                          </PaginationLink>
+                        </PaginationItem>
+                      )
+                    )}
+
+                    <PaginationItem>
+                      <PaginationNext
+                        onClick={(e) => {
+                          e.preventDefault()
+                          if (page < totalPages) setPage(page + 1)
+                        }}
+                        className={
+                          page >= totalPages
+                            ? "pointer-events-none opacity-50"
+                            : "cursor-pointer"
+                        }
+                      />
+                    </PaginationItem>
+                  </PaginationContent>
+                </Pagination>
+              )}
             </div>
           )}
         </div>
