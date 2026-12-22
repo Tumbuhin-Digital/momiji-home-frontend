@@ -1,7 +1,7 @@
 "use client"
 
 import type { HTMLAttributes } from "react"
-import { GripVertical } from "lucide-react"
+import { Ban, GripVertical, Pencil } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -61,12 +61,6 @@ export function BatchCard({
   isPending,
 }: BatchCardProps) {
   const styles = statusStyles(batch.status)
-  const actionLabel =
-    batch.status === "active"
-      ? "Close Batch"
-      : batch.status === "queued"
-        ? "Cancel Batch"
-        : null
   const canDrag = Boolean(dragHandleProps)
   const canEdit = batch.status === "active" || batch.status === "queued"
 
@@ -110,37 +104,38 @@ export function BatchCard({
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-col items-end gap-3">
-          <div className="flex items-center gap-2 text-sm font-medium text-slate-700">
-            <div className={`size-3 rounded-full ${styles.dot}`} />
-            {styles.label}
-          </div>
-          {actionLabel ? (
-            <Button
-              type="button"
-              variant="link"
-              className="h-auto p-0 text-sm text-slate-600"
-              disabled={isPending}
-              onClick={() =>
-                batch.status === "active" ? onClose?.(batch) : onCancel?.(batch)
-              }
-            >
-              {actionLabel}
-            </Button>
-          ) : null}
-          {canEdit ? (
-            <Button
-              type="button"
-              variant="link"
-              className="h-auto p-0 text-xs text-slate-500"
-              disabled={isPending}
-              onClick={() => onEdit?.(batch)}
-            >
-              Edit batch
-            </Button>
-          ) : null}
+        <div className="flex shrink-0 items-center gap-2 text-sm font-medium text-slate-700">
+          <div className={`size-3 rounded-full ${styles.dot}`} />
+          {styles.label}
         </div>
       </div>
+
+      {canEdit ? (
+        <div className="mt-4 flex justify-end gap-2 border-t border-slate-200/80 pt-4">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-9! flex-1 px-4 text-slate-700 sm:flex-none"
+            disabled={isPending}
+            onClick={() => onEdit?.(batch)}
+          >
+            <Pencil aria-hidden />
+            Edit Batch
+          </Button>
+          <Button
+            type="button"
+            variant="destructive-outline"
+            className="h-9! flex-1 px-4 sm:flex-none"
+            disabled={isPending}
+            onClick={() =>
+              batch.status === "active" ? onClose?.(batch) : onCancel?.(batch)
+            }
+          >
+            <Ban aria-hidden />
+            {batch.status === "active" ? "Close Batch" : "Cancel Batch"}
+          </Button>
+        </div>
+      ) : null}
     </div>
   )
 }

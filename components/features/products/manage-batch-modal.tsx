@@ -42,6 +42,10 @@ import {
 import { useUpdateVariantCustomText } from "@/hooks/use-products"
 
 import { BatchCard } from "./batch-card"
+import {
+  BatchConfirmDialog,
+  type BatchConfirmTarget,
+} from "./batch-confirm-dialog"
 import { BatchQtyStepper } from "./batch-qty-stepper"
 
 import type { Batch } from "@/types/batches"
@@ -125,6 +129,10 @@ export function ManageBatchModal({
   const [name, setName] = useState("")
   const [qtyAllocated, setQtyAllocated] = useState(1)
   const [clearedStoredLabel, setClearedStoredLabel] = useState(false)
+  const [confirmTarget, setConfirmTarget] = useState<BatchConfirmTarget | null>(
+    null
+  )
+  const [confirmOpen, setConfirmOpen] = useState(false)
   const [wasOpen, setWasOpen] = useState(isOpen)
 
   if (isOpen !== wasOpen) {
@@ -135,6 +143,7 @@ export function ManageBatchModal({
       setName("")
       setQtyAllocated(1)
       setClearedStoredLabel(false)
+      setConfirmOpen(false)
     }
   }
 
@@ -262,6 +271,34 @@ export function ManageBatchModal({
     } catch {}
   }
 
+  const requestConfirm = (
+    batch: Batch,
+    action: BatchConfirmTarget["action"]
+  ) => {
+    setConfirmTarget({
+      action,
+      batchId: batch.id,
+      batchName: batch.name,
+      nextBatchName: sortedBatches.find((item) => item.status === "queued")
+        ?.name,
+    })
+    setConfirmOpen(true)
+  }
+
+  const handleConfirm = async () => {
+    if (!confirmTarget) return
+    const { action, batchId } = confirmTarget
+    const mutation =
+      action === "close" ? closeBatchMutation : cancelBatchMutation
+
+    try {
+      await mutation.mutateAsync({ batchId, variantId })
+      // The edit form may be open for the batch that was just closed.
+      if (editingBatchId === batchId) handleCancelForm()
+      setConfirmOpen(false)
+    } catch {}
+  }
+
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event
     if (!over || active.id === over.id) return
@@ -361,18 +398,8 @@ export function ManageBatchModal({
                         key={batch.id}
                         batch={batch}
                         isPending={isPending}
-                        onClose={(item) =>
-                          closeBatchMutation.mutate({
-                            batchId: item.id,
-                            variantId,
-                          })
-                        }
-                        onCancel={(item) =>
-                          cancelBatchMutation.mutate({
-                            batchId: item.id,
-                            variantId,
-                          })
-                        }
+                        onClose={(item) => requestConfirm(item, "close")}
+                        onCancel={(item) => requestConfirm(item, "cancel")}
                         onEdit={startEdit}
                       />
                     ))}
@@ -453,6 +480,16 @@ export function ManageBatchModal({
             </Button>
           )}
         </div>
+
+        <BatchConfirmDialog
+          isOpen={confirmOpen}
+          isPending={
+            closeBatchMutation.isPending || cancelBatchMutation.isPending
+          }
+          target={confirmTarget}
+          onConfirm={() => void handleConfirm()}
+          onDismiss={() => setConfirmOpen(false)}
+        />
       </DialogContent>
     </Dialog>
   )
