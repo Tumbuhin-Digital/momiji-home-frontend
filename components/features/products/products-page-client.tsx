@@ -664,7 +664,11 @@ export default function ProductsPageClient() {
                 <thead className="sticky top-0 z-10 bg-primary text-white">
                   <tr>
                     <th className="min-w-72 px-6 py-4 font-medium">Product</th>
-                    <th className="px-6 py-4 font-medium">Stock (Shopify)</th>
+                    <th className="px-6 py-4 font-medium">
+                      {stockLevels?.active
+                        ? "Stock to Sell"
+                        : "Stock (Shopify)"}
+                    </th>
                     <th className="w-36 px-3 py-4 font-medium">Status</th>
                     <th className="w-36 px-3 py-4 font-medium">
                       Pre-Order Batch
@@ -886,72 +890,74 @@ export default function ProductsPageClient() {
                                       />
                                     ) : (
                                       <>
-                                    <DropdownMenuItem
-                                      onClick={async () => {
-                                        const trackedStock =
-                                          group.variants.reduce(
-                                            (acc, variant) =>
-                                              variant.inventory.tracked ===
-                                              false
-                                                ? acc
-                                                : acc +
-                                                  variant.inventory.quantity,
-                                            0
-                                          )
-                                        const allUntracked =
-                                          group.variants.every(
-                                            (v) => v.inventory.tracked === false
-                                          )
-                                        if (
-                                          !allUntracked &&
-                                          trackedStock === 0
-                                        ) {
-                                          setPendingShipReadyTarget(
-                                            group.variants[0].originalId
-                                          )
-                                          setConfirmShipReadyOpen(true)
-                                        } else {
-                                          await handleProductStatusChange(
-                                            group.variants[0].originalId,
-                                            group.title,
-                                            "ship_ready"
-                                          )
-                                        }
-                                      }}
-                                    >
-                                      <div className="flex items-center gap-2">
-                                        <div className="size-2.5 rounded-full bg-[#29CE2D]" />
-                                        Ship Ready
-                                      </div>
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem
-                                      onClick={() =>
-                                        handleProductStatusChange(
-                                          group.variants[0].originalId,
-                                          group.title,
-                                          "pre_order"
-                                        )
-                                      }
-                                    >
-                                      <div className="flex items-center gap-2">
-                                        <div className="size-2.5 rounded-full bg-[#FF8D28]" />
-                                        Pre-Order
-                                      </div>
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem
-                                      onClick={() =>
-                                        handleProductStatusChange(
-                                          group.variants[0].originalId,
-                                          group.title,
-                                          "inactive"
-                                        )
-                                      }
-                                    >
-                                      <div className="flex items-center gap-2">
-                                        <div className="size-2.5 rounded-full bg-[#FF383C]" />
-                                        Inactive
-                                      </div>
-                                    </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                          onClick={async () => {
+                                            const trackedStock =
+                                              group.variants.reduce(
+                                                (acc, variant) =>
+                                                  variant.inventory.tracked ===
+                                                  false
+                                                    ? acc
+                                                    : acc +
+                                                      variant.inventory
+                                                        .quantity,
+                                                0
+                                              )
+                                            const allUntracked =
+                                              group.variants.every(
+                                                (v) =>
+                                                  v.inventory.tracked === false
+                                              )
+                                            if (
+                                              !allUntracked &&
+                                              trackedStock === 0
+                                            ) {
+                                              setPendingShipReadyTarget(
+                                                group.variants[0].originalId
+                                              )
+                                              setConfirmShipReadyOpen(true)
+                                            } else {
+                                              await handleProductStatusChange(
+                                                group.variants[0].originalId,
+                                                group.title,
+                                                "ship_ready"
+                                              )
+                                            }
+                                          }}
+                                        >
+                                          <div className="flex items-center gap-2">
+                                            <div className="size-2.5 rounded-full bg-[#29CE2D]" />
+                                            Ship Ready
+                                          </div>
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                          onClick={() =>
+                                            handleProductStatusChange(
+                                              group.variants[0].originalId,
+                                              group.title,
+                                              "pre_order"
+                                            )
+                                          }
+                                        >
+                                          <div className="flex items-center gap-2">
+                                            <div className="size-2.5 rounded-full bg-[#FF8D28]" />
+                                            Pre-Order
+                                          </div>
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                          onClick={() =>
+                                            handleProductStatusChange(
+                                              group.variants[0].originalId,
+                                              group.title,
+                                              "inactive"
+                                            )
+                                          }
+                                        >
+                                          <div className="flex items-center gap-2">
+                                            <div className="size-2.5 rounded-full bg-[#FF383C]" />
+                                            Inactive
+                                          </div>
+                                        </DropdownMenuItem>
                                       </>
                                     )}
                                   </DropdownMenuContent>
@@ -959,7 +965,8 @@ export default function ProductsPageClient() {
                               )}
                             </td>
                             <td className="px-3 py-4">
-                              {singleVariant && hasBatchControl(singleVariant) ? (
+                              {singleVariant &&
+                              hasBatchControl(singleVariant) ? (
                                 hasOpenBatches(singleVariant) ? (
                                   <Button
                                     type="button"
@@ -1144,53 +1151,54 @@ export default function ProductsPageClient() {
                                           />
                                         ) : (
                                           <>
-                                        <DropdownMenuItem
-                                          onClick={async () => {
-                                            if (
-                                              variant.inventory.tracked !==
-                                                false &&
-                                              variant.inventory.quantity === 0
-                                            ) {
-                                              setConfirmShipReadyOpen(true)
-                                            } else {
-                                              await handleVariantStatusChange(
-                                                variant,
-                                                "ship_ready"
-                                              )
-                                            }
-                                          }}
-                                        >
-                                          <div className="flex items-center gap-2">
-                                            <div className="size-2.5 rounded-full bg-[#29CE2D]" />
-                                            Ship Ready
-                                          </div>
-                                        </DropdownMenuItem>
-                                        <DropdownMenuItem
-                                          onClick={() =>
-                                            handleVariantStatusChange(
-                                              variant,
-                                              "pre_order"
-                                            )
-                                          }
-                                        >
-                                          <div className="flex items-center gap-2">
-                                            <div className="size-2.5 rounded-full bg-[#FF8D28]" />
-                                            Pre-Order
-                                          </div>
-                                        </DropdownMenuItem>
-                                        <DropdownMenuItem
-                                          onClick={() =>
-                                            handleVariantStatusChange(
-                                              variant,
-                                              "inactive"
-                                            )
-                                          }
-                                        >
-                                          <div className="flex items-center gap-2">
-                                            <div className="size-2.5 rounded-full bg-[#FF383C]" />
-                                            Inactive
-                                          </div>
-                                        </DropdownMenuItem>
+                                            <DropdownMenuItem
+                                              onClick={async () => {
+                                                if (
+                                                  variant.inventory.tracked !==
+                                                    false &&
+                                                  variant.inventory.quantity ===
+                                                    0
+                                                ) {
+                                                  setConfirmShipReadyOpen(true)
+                                                } else {
+                                                  await handleVariantStatusChange(
+                                                    variant,
+                                                    "ship_ready"
+                                                  )
+                                                }
+                                              }}
+                                            >
+                                              <div className="flex items-center gap-2">
+                                                <div className="size-2.5 rounded-full bg-[#29CE2D]" />
+                                                Ship Ready
+                                              </div>
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem
+                                              onClick={() =>
+                                                handleVariantStatusChange(
+                                                  variant,
+                                                  "pre_order"
+                                                )
+                                              }
+                                            >
+                                              <div className="flex items-center gap-2">
+                                                <div className="size-2.5 rounded-full bg-[#FF8D28]" />
+                                                Pre-Order
+                                              </div>
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem
+                                              onClick={() =>
+                                                handleVariantStatusChange(
+                                                  variant,
+                                                  "inactive"
+                                                )
+                                              }
+                                            >
+                                              <div className="flex items-center gap-2">
+                                                <div className="size-2.5 rounded-full bg-[#FF383C]" />
+                                                Inactive
+                                              </div>
+                                            </DropdownMenuItem>
                                           </>
                                         )}
                                       </DropdownMenuContent>

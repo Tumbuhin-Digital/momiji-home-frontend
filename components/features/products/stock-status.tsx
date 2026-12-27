@@ -4,7 +4,11 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 
 import { WAREHOUSE_ITEMS } from "@/lib/warehouse"
 
-import type { ProductCategory, StockLevels, VariantStock } from "@/types/products"
+import type {
+  ProductCategory,
+  StockLevels,
+  VariantStock,
+} from "@/types/products"
 
 /** Status choices for products whose status follows stock. */
 export function AutomaticStatusItems({

@@ -94,9 +94,8 @@ async function updateProductBatch(
 }
 
 async function getStockLevels(): Promise<StockLevels> {
-  const response = await apiClient.get<BaseResponse<StockLevels>>(
-    "/stock-levels"
-  )
+  const response =
+    await apiClient.get<BaseResponse<StockLevels>>("/stock-levels")
   if (!response.data) {
     throw new Error("Failed to load stock levels")
   }
