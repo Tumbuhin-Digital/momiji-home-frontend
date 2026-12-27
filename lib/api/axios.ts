@@ -225,6 +225,7 @@ apiAxios.interceptors.response.use((response) => {
         url.includes("/shipping/calculate") ||
         url.includes("/shipping/validate-address") ||
         url.includes("/checkout/summary") ||
+        url.includes("/checkout/refresh-cart") ||
         url.includes("/products/sync")
 
       if (!isExcluded) {
