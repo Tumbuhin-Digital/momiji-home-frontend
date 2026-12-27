@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { queryKeys } from "@/lib/query/query-keys"
 import { settingsService } from "@/lib/services/settings.service"
 
-import type { UpdateCheckoutNotesInput, UpdateWarehouseInput, Warehouse, WarehouseCode } from "@/types/settings"
+import type { UpdateCheckoutNotesInput, UpdateWarehouseInput, Warehouse, WarehouseCode, WarehouseSegment } from "@/types/settings"
 
 export function useCheckoutNotes() {
   return useQuery({
@@ -79,8 +79,13 @@ export function useSetDefaultWarehouse() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (code: WarehouseCode) =>
-      settingsService.setDefaultWarehouse(code),
+    mutationFn: ({
+      segment,
+      code,
+    }: {
+      segment: WarehouseSegment
+      code: WarehouseCode
+    }) => settingsService.setDefaultWarehouse(segment, code),
     onSuccess: (warehouses) => {
       queryClient.setQueryData(queryKeys.settings.warehouses(), warehouses)
     },

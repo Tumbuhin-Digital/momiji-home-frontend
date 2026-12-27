@@ -1837,7 +1837,7 @@ export default function CheckoutPageClient() {
                 <CheckoutShippingSegment
                   title="Ship Ready Items"
                   batchLabel={shipReadyBatchLabel}
-                  locked
+                  hideWarehouse
                   ratesEnabled={ratesEnabledBase}
                   isLoading={isLoadingShipReadyRates}
                   isError={isShipReadyRatesError}

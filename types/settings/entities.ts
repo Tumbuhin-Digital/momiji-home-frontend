@@ -16,6 +16,8 @@ export interface UpdateCheckoutNotesInput {
 
 export type WarehouseCode = "east" | "west"
 
+export type WarehouseSegment = "pre_order" | "ship_ready"
+
 export interface Warehouse {
   code: WarehouseCode
   name: string
@@ -28,7 +30,10 @@ export interface Warehouse {
   shipstationWarehouseId?: string | null
   groundServiceCode?: string | null
   shopifyLocationId?: string | null
+  /** New pre-orders and ship-later orders ship from here. */
   isDefault: boolean
+  /** Ship-ready orders are rated from here. */
+  isShipReadyDefault: boolean
 }
 
 export interface ShopifyLocation {

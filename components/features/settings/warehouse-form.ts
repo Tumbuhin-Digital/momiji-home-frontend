@@ -25,7 +25,9 @@ export function warehouseFieldId(code: WarehouseCode, field: WarehouseField) {
   return `${code}-${field}`
 }
 
-export function hasCompleteAddress(warehouse: Warehouse): boolean {
+export function hasCompleteAddress(
+  warehouse: Pick<Warehouse, "address1" | "city" | "state" | "zip">
+): boolean {
   return [
     warehouse.address1,
     warehouse.city,

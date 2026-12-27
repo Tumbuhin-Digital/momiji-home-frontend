@@ -1186,6 +1186,10 @@ export function ManualOrderPageClient() {
                 title="Ship Ready Items"
                 batchLabel={segmentBatchLabel(shipReady, "Ship Ready")}
                 locked
+                warehouseValue={
+                  warehouses?.find((warehouse) => warehouse.isShipReadyDefault)
+                    ?.code
+                }
                 ratesEnabled={ratesAddressReady}
                 isLoading={shipReadyRatesQuery.isLoading}
                 isError={shipReadyRatesQuery.isError}

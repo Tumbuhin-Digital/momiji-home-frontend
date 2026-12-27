@@ -30,7 +30,7 @@ type CheckoutShippingSegmentProps = {
   description?: string
   batchLabel: string
   locked?: boolean
-  /** Customers do not choose or see the pre-order warehouse. */
+  /** Customers do not choose or see the warehouse. */
   hideWarehouse?: boolean
   /** Undefined while the default warehouse is not known. */
   warehouseValue?: WarehouseCode
@@ -65,7 +65,7 @@ function WarehouseDisplay({
     return (
       <div
         className="flex h-17.5 w-full min-w-0 items-center justify-between rounded border border-black/20 bg-white px-4 py-2"
-        aria-label="Ship-from warehouse (East Coast, locked)"
+        aria-label={`Ship-from warehouse: ${warehouseLabel}`}
       >
         <div className="flex min-w-0 flex-col items-start gap-0.5">
           <span className="text-sm font-normal">{warehouseLabel}</span>
@@ -234,7 +234,8 @@ export function CheckoutShippingSegment({
   allLtl = false,
 }: CheckoutShippingSegmentProps) {
   const warehouseLabel =
-    warehouseValue === "west" ? "West Coast 3PL" : "East Coast 3PL"
+    WAREHOUSE_OPTIONS.find((option) => option.value === warehouseValue)
+      ?.label ?? "Default warehouse"
 
   return (
     <section className="space-y-4">
@@ -253,7 +254,7 @@ export function CheckoutShippingSegment({
         {!hideWarehouse && (
           <div className="w-full min-w-0 flex-1 lg:contents">
             <WarehouseDisplay
-              warehouseLabel={locked ? "East Coast 3PL" : warehouseLabel}
+              warehouseLabel={warehouseLabel}
               batchLabel={batchLabel}
               locked={locked}
               value={warehouseValue}

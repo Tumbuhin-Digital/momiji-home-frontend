@@ -18,8 +18,10 @@ import {
   STORE_MESSAGE_ID,
   StoreStatusTab,
 } from "@/components/features/settings/store-status-tab"
+import { DefaultWarehousesCard } from "@/components/features/settings/default-warehouses-card"
 import { WarehouseCard } from "@/components/features/settings/warehouse-card"
 import {
+  hasCompleteAddress,
   toWarehouseForm,
   toWarehouseInput,
   validateWarehouse,
@@ -43,10 +45,12 @@ import type {
   UpdateCheckoutNotesInput,
   Warehouse,
   WarehouseCode,
+  WarehouseSegment,
 } from "@/types/settings"
 
 type TabValue = "store" | "notes" | "warehouses"
 type TextDraft = Partial<Omit<CheckoutNotes, "storeClosed">>
+type DefaultDrafts = Partial<Record<WarehouseSegment, WarehouseCode>>
 type WarehouseDrafts = Partial<Record<WarehouseCode, Partial<WarehouseForm>>>
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -127,6 +131,7 @@ function SettingsForm({
   const [tab, setTab] = useState<TabValue>("store")
   const [textDraft, setTextDraft] = useState<TextDraft>({})
   const [warehouseDrafts, setWarehouseDrafts] = useState<WarehouseDrafts>({})
+  const [defaultDrafts, setDefaultDrafts] = useState<DefaultDrafts>({})
   const [openWarehouse, setOpenWarehouse] = useState<WarehouseCode | null>(null)
   const [showErrors, setShowErrors] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
@@ -147,15 +152,24 @@ function SettingsForm({
     )
     return { warehouse, form, isDirty, errors: validateWarehouse(form) }
   })
+  const savedDefaults: DefaultDrafts = {
+    pre_order: warehouses.find((item) => item.isDefault)?.code,
+    ship_ready: warehouses.find((item) => item.isShipReadyDefault)?.code,
+  }
+  const currentDefaults: DefaultDrafts = { ...savedDefaults, ...defaultDrafts }
+  const dirtyDefaults = (["pre_order", "ship_ready"] as const).filter(
+    (segment) => currentDefaults[segment] !== savedDefaults[segment]
+  )
   const dirtyWarehouses = warehouseItems.filter((item) => item.isDirty)
 
   const unsaved = [
     ...(isMessageDirty ? ["Store message"] : []),
     ...(isNotesDirty ? ["Checkout notes"] : []),
     ...dirtyWarehouses.map(({ warehouse }) => WAREHOUSE_LABELS[warehouse.code]),
+    ...(dirtyDefaults.length > 0 ? ["Default warehouses"] : []),
   ]
   const isDirty = unsaved.length > 0
-  const isBusy = isSaving || isUpdatingStatus || setDefault.isPending
+  const isBusy = isSaving || isUpdatingStatus
   const isMessageEmpty = !current.storeClosedMessage.trim()
 
   useEffect(() => {
@@ -240,8 +254,24 @@ function SettingsForm({
       }
     }
 
+    // After the warehouses: a new default needs its address saved first.
+    for (const segment of dirtyDefaults) {
+      const code = currentDefaults[segment]
+      if (!code) continue
+      try {
+        await setDefault.mutateAsync({ segment, code })
+        setDefaultDrafts((prev) => ({ ...prev, [segment]: code }))
+      } catch (error: unknown) {
+        failed = true
+        notifyError(
+          errorMessage(error, "Failed to change the default warehouse")
+        )
+      }
+    }
+
     setIsSaving(false)
     if (!failed) {
+      setDefaultDrafts({})
       setShowErrors(false)
       notifySaved(`${unsaved.join(", ")} updated`)
     }
@@ -250,6 +280,7 @@ function SettingsForm({
   const handleDiscard = () => {
     setTextDraft({})
     setWarehouseDrafts({})
+    setDefaultDrafts({})
     setShowErrors(false)
   }
 
@@ -283,35 +314,13 @@ function SettingsForm({
     }
   }
 
-  const changeDefault = async (code: WarehouseCode, undoTo?: WarehouseCode) => {
-    try {
-      await setDefault.mutateAsync(code)
-      const toastId = toastManager.add({
-        title: "Saved",
-        description: `New pre-orders now ship from ${WAREHOUSE_LABELS[code]}. Existing orders are unchanged.`,
-        type: "success",
-        actionProps: undoTo
-          ? {
-              children: "Undo",
-              onClick: () => {
-                toastManager.close(toastId)
-                void changeDefault(undoTo)
-              },
-            }
-          : undefined,
-      })
-    } catch (error: unknown) {
-      notifyError(errorMessage(error, "Failed to change the default warehouse"))
-    }
-  }
-
   const tabs: { value: TabValue; label: string; isDirty: boolean }[] = [
     { value: "store", label: "Store status", isDirty: isMessageDirty },
     { value: "notes", label: "Checkout notes", isDirty: isNotesDirty },
     {
       value: "warehouses",
       label: "Warehouses",
-      isDirty: dirtyWarehouses.length > 0,
+      isDirty: dirtyWarehouses.length > 0 || dirtyDefaults.length > 0,
     },
   ]
 
@@ -383,10 +392,18 @@ function SettingsForm({
         </TabsPanel>
 
         <TabsPanel value="warehouses" className="max-w-3xl space-y-4">
-          <p className="text-sm text-alternate/70">
-            Ship-ready orders always ship from East Coast. Pre-orders and
-            ship-later orders ship from the default you choose here.
-          </p>
+          <DefaultWarehousesCard
+            values={currentDefaults}
+            options={warehouseItems.map(({ warehouse, form }) => ({
+              code: warehouse.code,
+              name: form.name,
+              isComplete: hasCompleteAddress(form),
+            }))}
+            disabled={isBusy}
+            onChange={(segment, code) =>
+              setDefaultDrafts((prev) => ({ ...prev, [segment]: code }))
+            }
+          />
           {warehouseItems.map(({ warehouse, form, errors }) => (
             <WarehouseCard
               key={warehouse.code}
@@ -405,12 +422,6 @@ function SettingsForm({
               onToggle={() =>
                 setOpenWarehouse((prev) =>
                   prev === warehouse.code ? null : warehouse.code
-                )
-              }
-              onMakeDefault={() =>
-                changeDefault(
-                  warehouse.code,
-                  warehouses.find((item) => item.isDefault)?.code
                 )
               }
               onChange={(field, value) =>

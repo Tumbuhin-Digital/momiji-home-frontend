@@ -14,6 +14,7 @@ import type {
   WarehouseCode,
   WarehouseDto,
   WarehouseListDto,
+  WarehouseSegment,
 } from "@/types/settings"
 
 function mapCheckoutNotes(dto: CheckoutNotesDto): CheckoutNotes {
@@ -88,6 +89,7 @@ function mapWarehouse(dto: WarehouseDto): Warehouse {
     groundServiceCode: dto.ground_service_code,
     shopifyLocationId: dto.shopify_location_id,
     isDefault: dto.is_default,
+    isShipReadyDefault: dto.is_ship_ready_default,
   }
 }
 
@@ -149,11 +151,14 @@ async function getShopifyLocations(): Promise<ShopifyLocation[]> {
   }))
 }
 
-async function setDefaultWarehouse(code: WarehouseCode): Promise<Warehouse[]> {
+async function setDefaultWarehouse(
+  segment: WarehouseSegment,
+  code: WarehouseCode
+): Promise<Warehouse[]> {
   const response = await apiClient.put<
     BaseResponse<WarehouseListDto>,
-    { code: WarehouseCode }
-  >("/settings/warehouses/default", { code })
+    { segment: WarehouseSegment; code: WarehouseCode }
+  >("/settings/warehouses/default", { segment, code })
 
   if (!response.data?.warehouses) {
     throw new Error("Failed to set the default warehouse")

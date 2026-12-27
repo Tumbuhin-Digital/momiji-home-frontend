@@ -27,6 +27,7 @@ export interface WarehouseDto {
   ground_service_code?: string | null
   shopify_location_id?: string | null
   is_default: boolean
+  is_ship_ready_default: boolean
 }
 
 export interface ShopifyLocationListDto {

@@ -38,7 +38,6 @@ type WarehouseCardProps = {
   takenLocationIds: string[]
   disabled: boolean
   onToggle: () => void
-  onMakeDefault: () => void
   onChange: (field: WarehouseField, value: string) => void
 }
 
@@ -50,7 +49,6 @@ export function WarehouseCard({
   takenLocationIds,
   disabled,
   onToggle,
-  onMakeDefault,
   onChange,
 }: WarehouseCardProps) {
   const title = WAREHOUSE_LABELS[warehouse.code]
@@ -108,6 +106,11 @@ export function WarehouseCard({
                 Pre-order default
               </Badge>
             )}
+            {warehouse.isShipReadyDefault && (
+              <Badge variant="secondary" size="lg">
+                Ship-ready default
+              </Badge>
+            )}
             {!isComplete && (
               <Badge size="lg" className="bg-amber-50 text-amber-700">
                 Address incomplete
@@ -115,16 +118,6 @@ export function WarehouseCard({
             )}
           </div>
           <div className="flex flex-wrap gap-2">
-            {!warehouse.isDefault && isComplete && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={disabled}
-                onClick={onMakeDefault}
-              >
-                Make default
-              </Button>
-            )}
             <Button
               type="button"
               variant="outline"
@@ -147,9 +140,10 @@ export function WarehouseCard({
             {!warehouse.shopifyLocationId && (
               <p className="pt-2">Not connected to a Shopify location.</p>
             )}
-            {!isComplete && !warehouse.isDefault && (
+            {!isComplete && (
               <p className="pt-2 text-amber-700">
-                Complete the address before making this the default.
+                Shipping cannot be rated from here until the address is
+                complete.
               </p>
             )}
           </div>
