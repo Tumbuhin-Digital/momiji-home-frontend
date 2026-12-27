@@ -1,4 +1,5 @@
 import { apiClient } from "@/lib/api"
+import { mapShipReadyInventoryDepletionFromApi } from "@/lib/domain/inventory.adapter"
 
 import type {
   CheckoutConfirmResponseDto,
@@ -12,6 +13,10 @@ import type {
   CheckoutSummaryDto,
   CheckoutSummaryInput,
 } from "@/types/checkout"
+import type {
+  ShipReadyInventoryDepletion,
+  ShipReadyInventoryDepletionApi,
+} from "@/lib/domain/inventory.adapter"
 import type { BaseResponse } from "@/types/core"
 
 function mapCheckoutItemToDomain(dto: CheckoutItemDto): CheckoutItem {
@@ -89,6 +94,14 @@ async function getSummary(
   return mapCheckoutSummaryToDomain(response.data)
 }
 
+/** Matches the cart to current stock; returns what changed, or null. */
+async function refreshCart(): Promise<ShipReadyInventoryDepletion | null> {
+  const response = await apiClient.post<
+    BaseResponse<{ change: ShipReadyInventoryDepletionApi | null }>
+  >("/checkout/refresh-cart")
+  return mapShipReadyInventoryDepletionFromApi(response.data?.change)
+}
+
 async function createCheckout(
   input: CheckoutCreateInput
 ): Promise<CheckoutCreateResult> {
@@ -155,6 +168,7 @@ async function getCheckoutConfirm(
 }
 
 export const checkoutService = {
+  refreshCart,
   createCheckout,
   getCheckoutConfirm,
   getSummary,

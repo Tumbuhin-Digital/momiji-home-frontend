@@ -38,17 +38,33 @@ function hasNextBatchQuota(product: Product): boolean {
   return remaining != null && max != null && max > remaining
 }
 
+/** Ship-ready products only have an open batch when their status follows stock. */
+function usesBatches(product: Product): boolean {
+  if (!product.batchSummary?.hasBatches) return false
+  return (
+    product.category === "pre-order" ||
+    (product.category === "ship-ready" &&
+      product.batchSummary.activeBatchRemaining != null)
+  )
+}
+
+/** Units beyond the ship-ready stock are pre-ordered and count against the batch. */
+function preOrderPart(product: Product, quantity: number): number {
+  if (product.category !== "ship-ready") return quantity
+  return Math.max(0, quantity - product.inventory.quantity)
+}
+
 /**
  * Which warning modal (if any) should show for the proposed qty.
  * Priority: next_batch first, then unlimited (after next_batch was accepted).
  */
 export function getBatchDepletionStage(
   product: Product,
-  newPreOrderQty: number,
+  quantity: number,
   acceptance: BatchDepletionAcceptance | undefined
 ): BatchDepletionStage {
-  if (product.category !== "pre-order") return "none"
-  if (!product.batchSummary?.hasBatches) return "none"
+  if (!usesBatches(product)) return "none"
+  const newPreOrderQty = preOrderPart(product, quantity)
 
   const remaining = getActiveBatchRemaining(product)
   const max = getMaxBatchOrderableQty(product)
@@ -88,12 +104,10 @@ export function getBatchDepletionAcceptanceSync(
   current: BatchDepletionAcceptance | undefined
 ): BatchDepletionAcceptanceSync {
   if (!current) return { action: "none" }
-  if (product.category !== "pre-order") {
+  if (!usesBatches(product)) {
     return quantity <= 0 ? { action: "clear" } : { action: "none" }
   }
-  if (!product.batchSummary?.hasBatches) {
-    return quantity <= 0 ? { action: "clear" } : { action: "none" }
-  }
+  const preOrderQuantity = preOrderPart(product, quantity)
 
   const remaining = getActiveBatchRemaining(product)
   const max = getMaxBatchOrderableQty(product)
@@ -101,8 +115,8 @@ export function getBatchDepletionAcceptanceSync(
   if (remaining == null) {
     return quantity <= 0 ? { action: "clear" } : { action: "none" }
   }
-  if (quantity <= remaining) return { action: "clear" }
-  if (current === "unlimited" && max != null && quantity <= max) {
+  if (preOrderQuantity <= remaining) return { action: "clear" }
+  if (current === "unlimited" && max != null && preOrderQuantity <= max) {
     return { action: "downgrade", level: "next_batch" }
   }
   return { action: "none" }

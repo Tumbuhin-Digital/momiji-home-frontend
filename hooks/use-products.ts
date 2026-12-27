@@ -181,6 +181,16 @@ export function useUpdateProductStatus() {
   })
 }
 
+/** Stock behind each status; also tells whether statuses follow stock. */
+export function useStockLevels() {
+  return useQuery({
+    queryKey: queryKeys.products.stockLevels(),
+    queryFn: () => productsService.getStockLevels(),
+    staleTime: 30 * 1000,
+    meta: { suppressErrorToast: true },
+  })
+}
+
 export function useUpdateVariantPrice() {
   const queryClient = useQueryClient()
   return useMutation({

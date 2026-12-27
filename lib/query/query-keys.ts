@@ -84,6 +84,7 @@ const queryKeys = {
     detail: (productId: string) => ["products", "detail", productId] as const,
     variants: (productId: string) =>
       ["products", "detail", productId, "variants"] as const,
+    stockLevels: () => ["products", "stock-levels"] as const,
   },
   shipping: {
     all: ["shipping"] as const,

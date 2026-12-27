@@ -18,6 +18,7 @@ import type {
   UpdateVariantStatusRequest,
   UpdateVariantLtlRequest,
   LinkCustomVariantSkuRequest,
+  StockLevels,
 } from "@/types/products"
 
 async function getProducts(
@@ -90,6 +91,16 @@ async function updateProductBatch(
     `/products/${productId}/batch`,
     input
   )
+}
+
+async function getStockLevels(): Promise<StockLevels> {
+  const response = await apiClient.get<BaseResponse<StockLevels>>(
+    "/stock-levels"
+  )
+  if (!response.data) {
+    throw new Error("Failed to load stock levels")
+  }
+  return response.data
 }
 
 async function updateProductStatus(
@@ -217,6 +228,7 @@ export const productsService = {
   importDimensions,
   linkCustomVariantSku,
   updateProductBatch,
+  getStockLevels,
   updateProductStatus,
   updateVariantCustomText,
   updateVariantLtl,

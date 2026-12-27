@@ -53,6 +53,8 @@ import type { Batch } from "@/types/batches"
 interface ManageBatchModalProps {
   /** Stored variant preorder_batch_label (may be leftover when no active batch). */
   storedLabel?: string
+  /** Units that can be sold as ship ready, when the status follows stock. */
+  freeStock?: number
   isOpen: boolean
   productName: string
   onClose: () => void
@@ -111,6 +113,7 @@ function SortableBatchRow({
 
 export function ManageBatchModal({
   storedLabel,
+  freeStock,
   isOpen,
   onClose,
   variantId,
@@ -331,6 +334,13 @@ export function ManageBatchModal({
         </DialogHeader>
 
         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-4">
+          {(freeStock ?? 0) > 0 &&
+            sortedBatches.some((batch) => isOpenBatch(batch.status)) && (
+              <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800">
+                This product has {freeStock} in stock to sell. If this batch has
+                arrived, close it so the same units are not sold twice.
+              </p>
+            )}
           <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0 space-y-1">

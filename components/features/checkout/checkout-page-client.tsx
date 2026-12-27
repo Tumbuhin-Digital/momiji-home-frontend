@@ -51,8 +51,8 @@ import { Separator } from "@/components/ui/separator"
 import { CheckoutSkeleton } from "@/components/features/checkout/checkout-skeleton"
 import {
   InventoryDepletedModal,
-  SHIP_READY_DEPLETED_TITLE,
-  shipReadyDepletedDescription,
+  stockChangeDescription,
+  stockChangeTitle,
 } from "@/components/features/catalog/inventory-depleted-modal"
 import {
   CheckoutShippingSegment,
@@ -590,6 +590,25 @@ export default function CheckoutPageClient() {
       .finally(() => setHasFlushedCart(true))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Stock may have changed since the items were added: a pre-order can be in stock now (paid
+  // in full) and the other way round. Show it before the customer fills in the form.
+  useEffect(() => {
+    if (!hasFlushedCart) return
+    let ignore = false
+    checkoutService
+      .refreshCart()
+      .then(async (change) => {
+        if (!change || ignore) return
+        await queryClient.invalidateQueries({ queryKey: queryKeys.cart.all() })
+        setShipReadyInventoryDepletion(change)
+      })
+      // Not blocking: placing the order checks the stock again.
+      .catch((error) => console.error("Failed to refresh cart stock:", error))
+    return () => {
+      ignore = true
+    }
+  }, [hasFlushedCart, queryClient])
 
   useEffect(() => {
     if (!canShipLater && shipTogether) {
@@ -2363,8 +2382,8 @@ export default function CheckoutPageClient() {
           isOpen={!!shipReadyInventoryDepletion}
           imageUrl={shipReadyInventoryDepletion?.imageUrl}
           productTitle={shipReadyInventoryDepletion?.productTitle}
-          title={SHIP_READY_DEPLETED_TITLE}
-          description={shipReadyDepletedDescription()}
+          title={stockChangeTitle(shipReadyInventoryDepletion)}
+          description={stockChangeDescription(shipReadyInventoryDepletion)}
           isPending={createCheckoutMutation.isPending}
           onClose={() => {
             setShipReadyInventoryDepletion(null)

@@ -113,7 +113,7 @@ export interface UpdateVariantPriceRequest {
 
 export interface UpdateVariantStatusRequest {
   confirm_batch_cancel?: boolean
-  fulfillment_type: "ship_ready" | "pre_order" | "inactive"
+  fulfillment_type: ProductStatusInput
   variant_id: string
 }
 
@@ -148,3 +148,31 @@ export interface AddProductVariantsRequest {
   variants: CreateCustomVariantRequest[]
 }
 
+/** "automatic" follows stock; only available while stock levels are active. */
+export type ProductStatusInput =
+  | "ship_ready"
+  | "pre_order"
+  | "inactive"
+  | "automatic"
+
+export interface VariantStock {
+  /** Units in Shopify at the connected warehouses. */
+  shopify: number
+  /** Paid pre-order units that this stock still has to cover. */
+  reserved: number
+  free: number
+  /** The status this stock leads to. */
+  status: "ship_ready" | "pre_order"
+  warehouses: Record<
+    string,
+    { shopify: number; reserved: number; free: number; stocked: boolean }
+  >
+}
+
+export interface StockLevels {
+  mode: "off" | "dry_run" | "on"
+  /** True when statuses follow stock. */
+  active: boolean
+  /** Tracked variants, keyed by Shopify variant ID. */
+  variants: Record<string, VariantStock>
+}

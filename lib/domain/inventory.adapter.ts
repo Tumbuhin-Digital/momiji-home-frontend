@@ -5,11 +5,15 @@ export type ShipReadyInventoryDepletion = {
   sku: string
   available: number
   movedToPreorder: number
+  /** Pre-order units that are in stock now, so they are paid in full. */
+  movedToShipReady: number
   oldShipReady: number
   newShipReady: number
+  /** Every changed product, this one included. */
+  variants: { productTitle: string; toPreorder: number; toShipReady: number }[]
 }
 
-type ShipReadyInventoryDepletionApi = {
+export type ShipReadyInventoryDepletionApi = {
   variant_id?: string
   variantId?: string
   product_title?: string
@@ -20,6 +24,8 @@ type ShipReadyInventoryDepletionApi = {
   available?: number
   moved_to_preorder?: number
   movedToPreorder?: number
+  moved_to_ship_ready?: number
+  variants?: ShipReadyInventoryDepletionApi[]
   old_ship_ready?: number
   oldShipReady?: number
   new_ship_ready?: number
@@ -30,6 +36,7 @@ export function mapShipReadyInventoryDepletionFromApi(
   dto: ShipReadyInventoryDepletionApi | null | undefined
 ): ShipReadyInventoryDepletion | null {
   if (!dto) return null
+  const changed = dto.variants?.length ? dto.variants : [dto]
   return {
     variantId: dto.variant_id ?? dto.variantId ?? "",
     productTitle: dto.product_title ?? dto.productTitle ?? "",
@@ -37,6 +44,12 @@ export function mapShipReadyInventoryDepletionFromApi(
     sku: dto.sku ?? "",
     available: dto.available ?? 0,
     movedToPreorder: dto.moved_to_preorder ?? dto.movedToPreorder ?? 0,
+    movedToShipReady: dto.moved_to_ship_ready ?? 0,
+    variants: changed.map((item) => ({
+      productTitle: item.product_title ?? item.productTitle ?? "",
+      toPreorder: item.moved_to_preorder ?? item.movedToPreorder ?? 0,
+      toShipReady: item.moved_to_ship_ready ?? 0,
+    })),
     oldShipReady: dto.old_ship_ready ?? dto.oldShipReady ?? 0,
     newShipReady: dto.new_ship_ready ?? dto.newShipReady ?? 0,
   }

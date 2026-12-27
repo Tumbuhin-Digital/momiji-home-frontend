@@ -91,10 +91,18 @@ import {
   useUpdateVariantLtl,
   useUpdateVariantStatus,
 } from "@/hooks"
+import { useStockLevels } from "@/hooks/use-products"
 import { formatVariantSpecs } from "@/lib/units"
 import { formatCurrency, formatLastSynced } from "@/lib/utils"
 
-import type { Product, ProductCategory, ProductImage } from "@/types/products"
+import { AutomaticStatusItems, StockCell } from "./stock-status"
+
+import type {
+  Product,
+  ProductCategory,
+  ProductImage,
+  ProductStatusInput,
+} from "@/types/products"
 
 function statusDotClass(category: ProductCategory | "mixed") {
   if (category === "ship-ready") return "bg-[#29CE2D]"
@@ -252,7 +260,7 @@ export default function ProductsPageClient() {
   const [batchVariant, setBatchVariant] = useState<Product | null>(null)
   const [pendingStatusChange, setPendingStatusChange] = useState<{
     confirmBatchCancel: true
-    fulfillment_type: "ship_ready" | "pre_order" | "inactive"
+    fulfillment_type: ProductStatusInput
     mode: "product" | "variant"
     productId?: string
     variantId?: string
@@ -264,6 +272,14 @@ export default function ProductsPageClient() {
   const updateVariantLtlMutation = useUpdateVariantLtl()
   const forceSyncMutation = useForceSync()
   useProductSyncOnVisit()
+
+  const { data: stockLevels } = useStockLevels()
+  /** The status follows stock, so admins only choose automatic or inactive. */
+  const isAutomatic = (variant: Product) =>
+    Boolean(stockLevels?.active) && variant.inventory.tracked !== false
+  const hasBatchControl = (variant: Product) =>
+    variant.category === "pre-order" ||
+    (isAutomatic(variant) && variant.category === "ship-ready")
 
   const handleSync = async () => {
     try {
@@ -397,7 +413,7 @@ export default function ProductsPageClient() {
   const handleProductStatusChange = async (
     productId: string,
     productName: string,
-    fulfillmentType: "ship_ready" | "pre_order" | "inactive",
+    fulfillmentType: ProductStatusInput,
     confirmBatchCancel = false
   ) => {
     try {
@@ -429,7 +445,7 @@ export default function ProductsPageClient() {
 
   const handleVariantStatusChange = async (
     variant: Product,
-    fulfillmentType: "ship_ready" | "pre_order" | "inactive",
+    fulfillmentType: ProductStatusInput,
     confirmBatchCancel = false
   ) => {
     try {
@@ -810,7 +826,12 @@ export default function ProductsPageClient() {
                               </div>
                             </td>
                             <td className="px-6 py-4 font-medium text-slate-800">
-                              {stockDisplay}
+                              <StockCell
+                                display={stockDisplay}
+                                category={groupCategory}
+                                variantIds={group.variants.map((v) => v.sku)}
+                                stockLevels={stockLevels}
+                              />
                             </td>
                             <td className="px-3 py-4">
                               {groupCategory === "mixed" ? (
@@ -853,6 +874,18 @@ export default function ProductsPageClient() {
                                     align="start"
                                     className="w-32 rounded-xl bg-white shadow-lg"
                                   >
+                                    {group.variants.some(isAutomatic) ? (
+                                      <AutomaticStatusItems
+                                        onSelect={(status) =>
+                                          handleProductStatusChange(
+                                            group.variants[0].originalId,
+                                            group.title,
+                                            status
+                                          )
+                                        }
+                                      />
+                                    ) : (
+                                      <>
                                     <DropdownMenuItem
                                       onClick={async () => {
                                         const trackedStock =
@@ -919,12 +952,14 @@ export default function ProductsPageClient() {
                                         Inactive
                                       </div>
                                     </DropdownMenuItem>
+                                      </>
+                                    )}
                                   </DropdownMenuContent>
                                 </DropdownMenu>
                               )}
                             </td>
                             <td className="px-3 py-4">
-                              {singleVariant?.category === "pre-order" ? (
+                              {singleVariant && hasBatchControl(singleVariant) ? (
                                 hasOpenBatches(singleVariant) ? (
                                   <Button
                                     type="button"
@@ -954,8 +989,8 @@ export default function ProductsPageClient() {
                                   </Button>
                                 )
                               ) : hasVariants &&
-                                groupCategory === "pre-order" &&
-                                isUniformCategory ? (
+                                group.variants.some(hasBatchControl) &&
+                                (isUniformCategory || stockLevels?.active) ? (
                                 <span className="font-medium text-slate-600">
                                   {group.variants.reduce(
                                     (sum, variant) =>
@@ -1062,9 +1097,16 @@ export default function ProductsPageClient() {
                                     </div>
                                   </td>
                                   <td className="px-6 py-4 text-slate-600">
-                                    {variant.inventory.tracked === false
-                                      ? "—"
-                                      : variant.inventory.quantity}
+                                    <StockCell
+                                      display={
+                                        variant.inventory.tracked === false
+                                          ? "—"
+                                          : String(variant.inventory.quantity)
+                                      }
+                                      category={variant.category}
+                                      variantIds={[variant.sku]}
+                                      stockLevels={stockLevels}
+                                    />
                                   </td>
                                   <td className="px-3 py-4">
                                     <DropdownMenu>
@@ -1091,6 +1133,17 @@ export default function ProductsPageClient() {
                                         align="start"
                                         className="w-32 rounded-xl bg-white shadow-lg"
                                       >
+                                        {isAutomatic(variant) ? (
+                                          <AutomaticStatusItems
+                                            onSelect={(status) =>
+                                              handleVariantStatusChange(
+                                                variant,
+                                                status
+                                              )
+                                            }
+                                          />
+                                        ) : (
+                                          <>
                                         <DropdownMenuItem
                                           onClick={async () => {
                                             if (
@@ -1138,11 +1191,13 @@ export default function ProductsPageClient() {
                                             Inactive
                                           </div>
                                         </DropdownMenuItem>
+                                          </>
+                                        )}
                                       </DropdownMenuContent>
                                     </DropdownMenu>
                                   </td>
                                   <td className="px-3 py-4">
-                                    {variant.category === "pre-order" ? (
+                                    {hasBatchControl(variant) ? (
                                       hasOpenBatches(variant) ? (
                                         <Button
                                           type="button"
@@ -1387,6 +1442,11 @@ export default function ProductsPageClient() {
           }}
           variantId={batchVariant.sku}
           productName={batchVariant.title}
+          freeStock={
+            isAutomatic(batchVariant)
+              ? stockLevels?.variants[batchVariant.sku]?.free
+              : undefined
+          }
           storedLabel={(() => {
             const liveProduct = (productsQuery.data?.data ?? []).find(
               (product) => product.sku === batchVariant.sku

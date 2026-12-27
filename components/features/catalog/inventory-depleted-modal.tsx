@@ -20,6 +20,7 @@ import { Spinner } from "@/components/ui/spinner"
 
 import { withShopifyWidth } from "@/lib/shopify-image"
 
+import type { ShipReadyInventoryDepletion } from "@/lib/domain/inventory.adapter"
 import type { InventoryDepletedModalProps } from "@/types/products"
 
 export function InventoryDepletedModal({
@@ -105,6 +106,39 @@ export function InventoryDepletedModal({
 }
 
 export const SHIP_READY_DEPLETED_TITLE = "Ship Ready Inventory Depleted"
+
+/** Title for a cart that was split again because stock changed. */
+export function stockChangeTitle(
+  change: ShipReadyInventoryDepletion | null
+): string {
+  return change?.variants.some((item) => item.toShipReady > 0)
+    ? "Your cart was updated"
+    : SHIP_READY_DEPLETED_TITLE
+}
+
+export function stockChangeDescription(
+  change: ShipReadyInventoryDepletion | null
+): ReactNode {
+  if (!change?.variants.some((item) => item.toShipReady > 0)) {
+    return shipReadyDepletedDescription()
+  }
+  return (
+    <>
+      Stock changed since you added these items. Check the new total before you
+      pay.
+      <span className="mt-2 block space-y-1">
+        {change.variants.map((item) => (
+          <span key={item.productTitle} className="block">
+            <strong>{item.productTitle}</strong>:{" "}
+            {item.toShipReady > 0
+              ? `${item.toShipReady} now in stock, paid in full`
+              : `${item.toPreorder} moved to pre-order, 50% deposit`}
+          </span>
+        ))}
+      </span>
+    </>
+  )
+}
 
 export function shipReadyDepletedDescription(): ReactNode {
   return (
