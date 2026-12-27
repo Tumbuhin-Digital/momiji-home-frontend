@@ -47,6 +47,7 @@ import {
 } from "@/hooks/use-orders"
 import { queryKeys } from "@/lib/query/query-keys"
 import { formatCurrency } from "@/lib/utils"
+import { warehouseLabel } from "@/lib/warehouse"
 
 import type { Order, OrderFulfillmentSegment } from "@/types/orders"
 import {
@@ -973,6 +974,33 @@ export function OrderFulfillmentPanel({
                   {formatCurrency(shippingStillDue)} due on settlement
                 </span>
               </div>
+            )}
+          </div>
+        )}
+
+        {!isPreOrder && order.shipReadyOrigins && (
+          <div className="mb-6 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+            <p className="mb-1 font-medium text-slate-700">Ships from</p>
+            <ul className="space-y-1">
+              {order.shipReadyOrigins.items.map((item) => (
+                <li
+                  key={`${item.title}-${item.warehouse}`}
+                  className="flex justify-between gap-4 text-slate-600"
+                >
+                  <span>
+                    {item.title} × {item.quantity}
+                  </span>
+                  <span className="shrink-0 font-medium text-slate-900">
+                    {warehouseLabel(item.warehouse)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {!order.shipReadyOrigins.placed && (
+              <p className="mt-2 text-xs text-amber-700">
+                Shopify does not ship from this warehouse yet. Check the
+                location in Shopify before shipping.
+              </p>
             )}
           </div>
         )}

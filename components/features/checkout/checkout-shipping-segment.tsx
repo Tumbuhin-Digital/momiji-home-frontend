@@ -12,6 +12,7 @@ import {
   selectTriggerVariants,
 } from "@/components/ui/select"
 import { cn, formatCurrency } from "@/lib/utils"
+import { warehouseLabel as originLabel } from "@/lib/warehouse"
 
 import type { ShippingRate } from "@/types/shipping"
 
@@ -201,6 +202,11 @@ function RatesPanel({
               Estimated Delivery: {rate.deliveryDays} Days
             </span>
           ) : null}
+          {(rate.shipments ?? 1) > 1 ? (
+            <span className="text-sm text-slate-500">
+              Ships in {rate.shipments} separate shipments
+            </span>
+          ) : null}
         </div>
         <span className="font-medium text-slate-800">
           {rate.cost === "0" || rate.cost === "0.00"
@@ -233,9 +239,13 @@ export function CheckoutShippingSegment({
   hasLtl = false,
   allLtl = false,
 }: CheckoutShippingSegmentProps) {
-  const warehouseLabel =
+  // Ship-ready items ship from where their stock is, which the rate reports.
+  const rateOrigins = locked ? (rates?.[0]?.origins ?? []) : []
+  const defaultLabel =
     WAREHOUSE_OPTIONS.find((option) => option.value === warehouseValue)
       ?.label ?? "Default warehouse"
+  const warehouseLabel =
+    rateOrigins.map((code) => originLabel(code)).join(" + ") || defaultLabel
 
   return (
     <section className="space-y-4">

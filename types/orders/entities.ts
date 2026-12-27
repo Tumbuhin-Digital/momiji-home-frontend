@@ -244,6 +244,8 @@ export interface Order {
   fulfillments?: FulfillmentGroup[]
   shipTogether?: boolean
   holdUntilBatch?: string
+  /** Warehouses the ship-ready items ship from; admins only. */
+  shipReadyOrigins?: OrderResponseDto["ship_ready_origins"]
 }
 
 import type {
@@ -501,6 +503,7 @@ export function mapOrderResponseToOrder(dto: OrderResponseDto): Order {
     fulfillmentStatus: mapFulfillmentStatus(dto.fulfillment_status),
     shipTogether: Boolean(dto.ship_together),
     holdUntilBatch: dto.hold_until_batch || undefined,
+    shipReadyOrigins: dto.ship_ready_origins,
     preOrderState: undefined,
     preOrderInfo: hasPreOrder
       ? {

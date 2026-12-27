@@ -6,6 +6,10 @@ export interface ShippingRateDto {
   delivery_days: number
   label: string
   service_code: string
+  /** Shipments the cost covers; ship-ready rates only. */
+  shipments?: number
+  /** Warehouses the shipments leave from; admins only. */
+  origins?: string[]
 }
 
 export interface ShippingRatesRequest {

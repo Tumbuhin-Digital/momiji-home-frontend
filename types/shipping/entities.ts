@@ -6,4 +6,6 @@ export interface ShippingRate {
   deliveryDays: number
   label: string
   serviceCode: string
+  shipments?: number
+  origins?: string[]
 }

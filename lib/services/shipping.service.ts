@@ -17,6 +17,8 @@ function mapShippingRateDtoToDomain(dto: ShippingRateDto): ShippingRate {
     deliveryDays: dto.delivery_days,
     label: dto.label,
     serviceCode: dto.service_code,
+    shipments: dto.shipments,
+    origins: dto.origins,
   }
 }
 

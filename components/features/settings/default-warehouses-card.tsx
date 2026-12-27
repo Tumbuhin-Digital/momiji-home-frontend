@@ -23,7 +23,7 @@ const FIELDS: { segment: WarehouseSegment; label: string; help: string }[] = [
   {
     segment: "ship_ready",
     label: "Ship-ready orders ship from",
-    help: "Used to calculate ship-ready shipping.",
+    help: "Used when both warehouses have the stock. Otherwise items ship from the warehouse that has them.",
   },
 ]
 

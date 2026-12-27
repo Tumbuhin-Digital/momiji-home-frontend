@@ -221,6 +221,11 @@ export interface OrderResponseDto {
   fulfillments?: FulfillmentDto[]
   ship_together?: boolean
   hold_until_batch?: string
+  /** Admins only. */
+  ship_ready_origins?: {
+    items: { title: string; warehouse: string; quantity: number }[]
+    placed: boolean
+  }
 }
 
 export interface FulfillmentLineItemDto {
