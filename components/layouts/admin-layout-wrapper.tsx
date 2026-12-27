@@ -96,7 +96,9 @@ export function AdminLayoutWrapper({ children }: AdminLayoutWrapperProps) {
       </div>
 
       {/* Main Content Area */}
-      <main className="flex-1 overflow-x-hidden pt-16 xl:pt-0">{children}</main>
+      <main className="min-w-0 flex-1 overflow-x-clip pt-16 xl:pt-0">
+        {children}
+      </main>
     </div>
   )
 }

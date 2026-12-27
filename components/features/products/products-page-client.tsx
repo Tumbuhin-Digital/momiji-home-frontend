@@ -640,12 +640,10 @@ export default function ProductsPageClient() {
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-t-md border border-primary/50 bg-white">
-            {/* Remount on page change so the list starts at the top. */}
-            <div
-              key={`${page}-${pageSize}`}
-              className="h-[calc(100vh-280px)] overflow-x-auto overflow-y-auto"
-            >
+          <div className="@container overflow-clip rounded-t-md border border-primary/50 bg-white">
+            {/* The page scrolls, not the table. Sideways scroll is only on when the
+                columns don't fit, because it stops the header sticking to the page. */}
+            <div className="overflow-x-auto @min-[1180px]:overflow-x-visible">
               <table className="w-full min-w-220 text-left text-sm text-slate-600">
                 <thead className="sticky top-0 z-10 bg-primary text-white">
                   <tr>
@@ -1266,7 +1264,7 @@ export default function ProductsPageClient() {
                   onValueChange={(value) => {
                     if (value === null) return
                     setPageSize(value)
-                    setPage(1)
+                    setPage(1, { scroll: true })
                   }}
                 >
                   <SelectTrigger
@@ -1293,7 +1291,7 @@ export default function ProductsPageClient() {
                       <PaginationPrevious
                         onClick={(e) => {
                           e.preventDefault()
-                          if (page > 1) setPage(page - 1)
+                          if (page > 1) setPage(page - 1, { scroll: true })
                         }}
                         className={
                           page <= 1
@@ -1313,7 +1311,7 @@ export default function ProductsPageClient() {
                           <PaginationLink
                             onClick={(e) => {
                               e.preventDefault()
-                              setPage(item)
+                              setPage(item, { scroll: true })
                             }}
                             isActive={page === item}
                             className="cursor-pointer"
@@ -1328,7 +1326,8 @@ export default function ProductsPageClient() {
                       <PaginationNext
                         onClick={(e) => {
                           e.preventDefault()
-                          if (page < totalPages) setPage(page + 1)
+                          if (page < totalPages)
+                            setPage(page + 1, { scroll: true })
                         }}
                         className={
                           page >= totalPages
