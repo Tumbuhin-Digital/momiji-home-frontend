@@ -27,7 +27,20 @@ export interface Warehouse {
   country: string
   shipstationWarehouseId?: string | null
   groundServiceCode?: string | null
+  shopifyLocationId?: string | null
   isDefault: boolean
+}
+
+export interface ShopifyLocation {
+  id: string
+  name: string
+  isPrimary: boolean
+  phone: string
+  address1: string
+  city: string
+  state: string
+  zip: string
+  country: string
 }
 
 export interface UpdateWarehouseInput {
@@ -40,4 +53,5 @@ export interface UpdateWarehouseInput {
   country: string
   shipstationWarehouseId?: string | null
   groundServiceCode?: string | null
+  shopifyLocationId?: string | null
 }

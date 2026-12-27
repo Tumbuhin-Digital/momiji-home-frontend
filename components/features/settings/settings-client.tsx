@@ -1,140 +1,84 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { flushSync } from "react-dom"
 
 import { Settings } from "lucide-react"
-import { toastManager } from "@/components/ui/toast"
 
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import { Label } from "@/components/ui/label"
 import { Spinner } from "@/components/ui/spinner"
-import { Switch } from "@/components/ui/switch"
-import { Textarea } from "@/components/ui/textarea"
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs"
+import { toastManager } from "@/components/ui/toast"
 
-import { DefaultWarehouseCard } from "@/components/features/settings/default-warehouse-card"
+import {
+  CheckoutNotesTab,
+  NOTE_FIELDS,
+} from "@/components/features/settings/checkout-notes-tab"
+import {
+  STORE_MESSAGE_ID,
+  StoreStatusTab,
+} from "@/components/features/settings/store-status-tab"
 import { WarehouseCard } from "@/components/features/settings/warehouse-card"
 import {
+  toWarehouseForm,
+  toWarehouseInput,
+  validateWarehouse,
+  WAREHOUSE_LABELS,
+  warehouseFieldId,
+} from "@/components/features/settings/warehouse-form"
+import {
+  useSetDefaultWarehouse,
   useSettings,
   useUpdateCheckoutNotes,
+  useUpdateWarehouse,
   useWarehouses,
 } from "@/hooks/use-settings"
 
+import type {
+  WarehouseField,
+  WarehouseForm,
+} from "@/components/features/settings/warehouse-form"
+import type {
+  CheckoutNotes,
+  UpdateCheckoutNotesInput,
+  Warehouse,
+  WarehouseCode,
+} from "@/types/settings"
+
+type TabValue = "store" | "notes" | "warehouses"
+type TextDraft = Partial<Omit<CheckoutNotes, "storeClosed">>
+type WarehouseDrafts = Partial<Record<WarehouseCode, Partial<WarehouseForm>>>
+
+function errorMessage(error: unknown, fallback: string): string {
+  return (
+    (error as { response?: { data?: { message?: string } } })?.response?.data
+      ?.message || fallback
+  )
+}
+
+function notifySaved(description: string) {
+  toastManager.add({ title: "Saved", description, type: "success" })
+}
+
+function notifyError(description: string) {
+  toastManager.add({ title: "Error", description, type: "error" })
+}
+
+function toPayload(settings: CheckoutNotes): UpdateCheckoutNotesInput {
+  return {
+    dueNowNote: settings.dueNowNote.trim(),
+    dueLaterNote: settings.dueLaterNote.trim(),
+    preOrderShippingNote: settings.preOrderShippingNote.trim(),
+    storeClosed: settings.storeClosed,
+    storeClosedMessage: settings.storeClosedMessage.trim(),
+  }
+}
+
 export default function SettingsClient() {
-  const defaultStoreClosedMessage =
-    "Store is currently closed. Checkout is temporarily unavailable."
-  const { data, isLoading } = useSettings()
-  const { data: warehouses, isLoading: isWarehousesLoading } = useWarehouses()
-  const updateMutation = useUpdateCheckoutNotes()
+  const settingsQuery = useSettings()
+  const warehousesQuery = useWarehouses()
 
-  const [draft, setDraft] = useState<{
-    dueNowNote: string
-    dueLaterNote: string
-    preOrderShippingNote: string
-    storeClosed: boolean
-    storeClosedMessage: string
-  } | null>(null)
-
-  const currentDueNowNote = draft?.dueNowNote ?? data?.dueNowNote ?? ""
-  const currentDueLaterNote = draft?.dueLaterNote ?? data?.dueLaterNote ?? ""
-  const currentPreOrderShippingNote =
-    draft?.preOrderShippingNote ?? data?.preOrderShippingNote ?? ""
-  const currentStoreClosed = draft?.storeClosed ?? data?.storeClosed ?? false
-  const currentStoreClosedMessage =
-    draft?.storeClosedMessage ??
-    data?.storeClosedMessage ??
-    defaultStoreClosedMessage
-
-  const isPending = updateMutation.isPending
-
-  const buildDraft = (overrides: {
-    dueNowNote?: string
-    dueLaterNote?: string
-    preOrderShippingNote?: string
-    storeClosed?: boolean
-    storeClosedMessage?: string
-  }) => ({
-    dueNowNote: overrides.dueNowNote ?? currentDueNowNote,
-    dueLaterNote: overrides.dueLaterNote ?? currentDueLaterNote,
-    preOrderShippingNote:
-      overrides.preOrderShippingNote ?? currentPreOrderShippingNote,
-    storeClosed: overrides.storeClosed ?? currentStoreClosed,
-    storeClosedMessage:
-      overrides.storeClosedMessage ?? currentStoreClosedMessage,
-  })
-
-  const notesPayload = () => ({
-    dueNowNote: currentDueNowNote.trim(),
-    dueLaterNote: currentDueLaterNote.trim(),
-    preOrderShippingNote: currentPreOrderShippingNote.trim(),
-    storeClosed: currentStoreClosed,
-    storeClosedMessage: currentStoreClosedMessage.trim(),
-  })
-
-  const validateNotes = () => {
-    if (
-      !currentDueNowNote.trim() ||
-      !currentDueLaterNote.trim() ||
-      !currentPreOrderShippingNote.trim()
-    ) {
-      toastManager.add({
-        title: "Error",
-        description: "All checkout notes are required",
-        type: "error",
-      })
-      return false
-    }
-    return true
-  }
-
-  const handleSave = async () => {
-    if (!validateNotes()) return
-
-    try {
-      await updateMutation.mutateAsync(notesPayload())
-      toastManager.add({
-        title: "Saved",
-        description: "Checkout notes updated successfully",
-        type: "success",
-      })
-    } catch {
-      toastManager.add({
-        title: "Error",
-        description: "Failed to update checkout notes",
-        type: "error",
-      })
-    }
-  }
-
-  const handleSaveStoreStatus = async () => {
-    if (currentStoreClosed && !currentStoreClosedMessage.trim()) {
-      toastManager.add({
-        title: "Error",
-        description: "Store closed message is required when store is closed",
-        type: "error",
-      })
-      return
-    }
-
-    if (!validateNotes()) return
-
-    try {
-      await updateMutation.mutateAsync(notesPayload())
-      toastManager.add({
-        title: "Saved",
-        description: "Store status updated successfully",
-        type: "success",
-      })
-    } catch {
-      toastManager.add({
-        title: "Error",
-        description: "Failed to update store status",
-        type: "error",
-      })
-    }
-  }
-
-  if (isLoading || isWarehousesLoading) {
+  if (settingsQuery.isLoading || warehousesQuery.isLoading) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center p-6">
         <Spinner className="size-8" />
@@ -142,199 +86,377 @@ export default function SettingsClient() {
     )
   }
 
+  // Never show empty fields for a failed load: saving them would wipe the data.
+  if (!settingsQuery.data || !warehousesQuery.data) {
+    return (
+      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 p-6 text-center">
+        <p className="text-alternate">Settings could not be loaded.</p>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            void settingsQuery.refetch()
+            void warehousesQuery.refetch()
+          }}
+        >
+          Try again
+        </Button>
+      </div>
+    )
+  }
+
   return (
-    <div className="flex flex-col gap-6 p-6">
+    <SettingsForm
+      settings={settingsQuery.data}
+      warehouses={warehousesQuery.data}
+    />
+  )
+}
+
+function SettingsForm({
+  settings,
+  warehouses,
+}: {
+  settings: CheckoutNotes
+  warehouses: Warehouse[]
+}) {
+  const updateSettings = useUpdateCheckoutNotes()
+  const updateWarehouse = useUpdateWarehouse()
+  const setDefault = useSetDefaultWarehouse()
+
+  const [tab, setTab] = useState<TabValue>("store")
+  const [textDraft, setTextDraft] = useState<TextDraft>({})
+  const [warehouseDrafts, setWarehouseDrafts] = useState<WarehouseDrafts>({})
+  const [openWarehouse, setOpenWarehouse] = useState<WarehouseCode | null>(null)
+  const [showErrors, setShowErrors] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
+
+  const current: CheckoutNotes = { ...settings, ...textDraft }
+  const isMessageDirty =
+    current.storeClosedMessage !== settings.storeClosedMessage
+  const isNotesDirty = NOTE_FIELDS.some(
+    ({ key }) => current[key] !== settings[key]
+  )
+
+  const warehouseItems = warehouses.map((warehouse) => {
+    const saved = toWarehouseForm(warehouse)
+    const form = { ...saved, ...warehouseDrafts[warehouse.code] }
+    const isDirty = (Object.keys(saved) as WarehouseField[]).some(
+      (field) => form[field] !== saved[field]
+    )
+    return { warehouse, form, isDirty, errors: validateWarehouse(form) }
+  })
+  const dirtyWarehouses = warehouseItems.filter((item) => item.isDirty)
+
+  const unsaved = [
+    ...(isMessageDirty ? ["Store message"] : []),
+    ...(isNotesDirty ? ["Checkout notes"] : []),
+    ...dirtyWarehouses.map(({ warehouse }) => WAREHOUSE_LABELS[warehouse.code]),
+  ]
+  const isDirty = unsaved.length > 0
+  const isBusy = isSaving || isUpdatingStatus || setDefault.isPending
+  const isMessageEmpty = !current.storeClosedMessage.trim()
+
+  useEffect(() => {
+    if (!isDirty) return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener("beforeunload", warn)
+    return () => window.removeEventListener("beforeunload", warn)
+  }, [isDirty])
+
+  const changeText = (key: keyof TextDraft, value: string) =>
+    setTextDraft((prev) => ({ ...prev, [key]: value }))
+
+  const goToField = (
+    nextTab: TabValue,
+    fieldId: string,
+    warehouse?: WarehouseCode
+  ) => {
+    flushSync(() => {
+      setShowErrors(true)
+      setTab(nextTab)
+      if (warehouse) setOpenWarehouse(warehouse)
+    })
+    document.getElementById(fieldId)?.focus()
+  }
+
+  /** Moves to the first invalid field; returns false when there is one. */
+  const validate = (): boolean => {
+    if (isMessageDirty && settings.storeClosed && isMessageEmpty) {
+      goToField("store", STORE_MESSAGE_ID)
+      return false
+    }
+    // The API saves message and notes together and rejects empty notes.
+    if (isMessageDirty || isNotesDirty) {
+      const empty = NOTE_FIELDS.find(({ key }) => !current[key].trim())
+      if (empty) {
+        goToField("notes", empty.key)
+        return false
+      }
+    }
+    for (const { warehouse, errors } of dirtyWarehouses) {
+      const field = Object.keys(errors)[0] as WarehouseField | undefined
+      if (field) {
+        goToField(
+          "warehouses",
+          warehouseFieldId(warehouse.code, field),
+          warehouse.code
+        )
+        return false
+      }
+    }
+    return true
+  }
+
+  const handleSave = async () => {
+    if (!validate()) return
+
+    setIsSaving(true)
+    let failed = false
+
+    if (isMessageDirty || isNotesDirty) {
+      try {
+        await updateSettings.mutateAsync(toPayload(current))
+        setTextDraft({})
+      } catch (error: unknown) {
+        failed = true
+        notifyError(errorMessage(error, "Failed to update checkout text"))
+      }
+    }
+
+    for (const { warehouse, form } of dirtyWarehouses) {
+      const label = WAREHOUSE_LABELS[warehouse.code]
+      try {
+        await updateWarehouse.mutateAsync({
+          code: warehouse.code,
+          input: toWarehouseInput(form),
+        })
+        setWarehouseDrafts((prev) => ({ ...prev, [warehouse.code]: undefined }))
+        setOpenWarehouse((prev) => (prev === warehouse.code ? null : prev))
+      } catch (error: unknown) {
+        failed = true
+        notifyError(errorMessage(error, `Failed to update ${label}`))
+      }
+    }
+
+    setIsSaving(false)
+    if (!failed) {
+      setShowErrors(false)
+      notifySaved(`${unsaved.join(", ")} updated`)
+    }
+  }
+
+  const handleDiscard = () => {
+    setTextDraft({})
+    setWarehouseDrafts({})
+    setShowErrors(false)
+  }
+
+  const handleStatusChange = async (closed: boolean): Promise<boolean> => {
+    setIsUpdatingStatus(true)
+    try {
+      // Built from the saved settings so unsaved notes are not published.
+      await updateSettings.mutateAsync(
+        toPayload({
+          ...settings,
+          storeClosed: closed,
+          storeClosedMessage: closed
+            ? current.storeClosedMessage
+            : settings.storeClosedMessage,
+        })
+      )
+      if (closed) {
+        setTextDraft((prev) => {
+          const next = { ...prev }
+          delete next.storeClosedMessage
+          return next
+        })
+      }
+      notifySaved(closed ? "Store closed" : "Store reopened")
+      return true
+    } catch (error: unknown) {
+      notifyError(errorMessage(error, "Failed to update store status"))
+      return false
+    } finally {
+      setIsUpdatingStatus(false)
+    }
+  }
+
+  const changeDefault = async (code: WarehouseCode, undoTo?: WarehouseCode) => {
+    try {
+      await setDefault.mutateAsync(code)
+      const toastId = toastManager.add({
+        title: "Saved",
+        description: `New pre-orders now ship from ${WAREHOUSE_LABELS[code]}. Existing orders are unchanged.`,
+        type: "success",
+        actionProps: undoTo
+          ? {
+              children: "Undo",
+              onClick: () => {
+                toastManager.close(toastId)
+                void changeDefault(undoTo)
+              },
+            }
+          : undefined,
+      })
+    } catch (error: unknown) {
+      notifyError(errorMessage(error, "Failed to change the default warehouse"))
+    }
+  }
+
+  const tabs: { value: TabValue; label: string; isDirty: boolean }[] = [
+    { value: "store", label: "Store status", isDirty: isMessageDirty },
+    { value: "notes", label: "Checkout notes", isDirty: isNotesDirty },
+    {
+      value: "warehouses",
+      label: "Warehouses",
+      isDirty: dirtyWarehouses.length > 0,
+    },
+  ]
+
+  return (
+    <div className="flex max-w-6xl flex-col gap-5 p-4 pb-36 sm:p-6 sm:pb-28">
       <div className="flex items-center gap-3">
-        <div className="flex size-12 items-center justify-center rounded-full bg-primary/10">
+        <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/10">
           <Settings className="size-6 text-primary" />
         </div>
         <div>
           <h1 className="text-2xl font-medium text-alternate">Settings</h1>
           <p className="text-sm text-alternate/70">
-            Manage checkout copy and warehouse ship-from addresses.
+            Store status, checkout text, and ship-from addresses.
           </p>
         </div>
       </div>
 
-      <Card className="max-w-3xl rounded-xl border-neutral-200 shadow-sm">
-        <CardContent className="space-y-6 p-6">
-          <div>
-            <h2 className="text-lg font-medium text-alternate">Store Status</h2>
-            <p className="text-sm text-alternate/70">
-              Disable checkout payment when the store is closed.
-            </p>
-          </div>
-
-          <div className="flex items-center justify-between rounded-lg border border-neutral-200 p-4">
-            <div>
-              <Label htmlFor="store-closed" className="text-sm font-medium">
-                Store Closed
-              </Label>
-              <p className="text-xs text-alternate/60">
-                When active, the checkout button will be disabled.
-              </p>
-            </div>
-            <Switch
-              id="store-closed"
-              checked={currentStoreClosed}
-              onCheckedChange={(value) =>
-                setDraft(buildDraft({ storeClosed: value }))
-              }
-              disabled={isPending}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label
-              htmlFor="store-closed-message"
-              className="text-sm font-medium"
+      <Tabs
+        value={tab}
+        onValueChange={(value) => setTab(value as TabValue)}
+        className="gap-6"
+      >
+        <TabsList
+          variant="underline"
+          className="w-full justify-start border-b border-neutral-200 sm:gap-x-3"
+        >
+          {tabs.map(({ value, label, isDirty: isTabDirty }) => (
+            <TabsTab
+              key={value}
+              value={value}
+              className="grow-0 px-1.5 text-sm sm:px-2.5"
             >
-              Store closed message
-            </Label>
-            <Textarea
-              id="store-closed-message"
-              value={currentStoreClosedMessage}
-              onChange={(e) =>
-                setDraft(buildDraft({ storeClosedMessage: e.target.value }))
-              }
-              disabled={isPending}
-              rows={3}
-              placeholder={defaultStoreClosedMessage}
-              className="resize-y text-sm"
-            />
-            <p className="text-xs text-alternate/60">
-              Displayed on the checkout page when the store is closed.
-            </p>
-          </div>
+              {label}
+              {isTabDirty && (
+                <span className="size-1.5 rounded-full bg-amber-700">
+                  <span className="sr-only">Unsaved changes</span>
+                </span>
+              )}
+            </TabsTab>
+          ))}
+        </TabsList>
 
-          <Button
-            type="button"
-            size="lg"
-            onClick={handleSaveStoreStatus}
-            disabled={isPending}
-            className="w-full sm:w-auto"
-          >
-            {isPending ? (
-              <>
-                <Spinner className="mr-2" />
-                Saving...
-              </>
-            ) : (
-              "Save Store Status"
-            )}
-          </Button>
-        </CardContent>
-      </Card>
+        <TabsPanel value="store">
+          <StoreStatusTab
+            isClosed={settings.storeClosed}
+            message={current.storeClosedMessage}
+            error={
+              isMessageEmpty && (settings.storeClosed || showErrors)
+                ? "Write a message for customers before closing the store."
+                : undefined
+            }
+            disabled={isBusy}
+            isUpdatingStatus={isUpdatingStatus}
+            onMessageChange={(value) => changeText("storeClosedMessage", value)}
+            onBeforeClose={() => {
+              if (isMessageEmpty) goToField("store", STORE_MESSAGE_ID)
+              return !isMessageEmpty
+            }}
+            onStatusChange={handleStatusChange}
+          />
+        </TabsPanel>
 
-      <Card className="max-w-3xl rounded-xl border-neutral-200 shadow-sm">
-        <CardContent className="space-y-6 p-6">
-          <div>
-            <h2 className="text-lg font-medium text-alternate">
-              Checkout Notes
-            </h2>
-            <p className="text-sm text-alternate/70">
-              Shipping descriptions shown to customers on checkout.
-            </p>
-          </div>
+        <TabsPanel value="notes">
+          <CheckoutNotesTab
+            notes={current}
+            disabled={isBusy}
+            onChange={changeText}
+          />
+        </TabsPanel>
 
-          <div className="space-y-2">
-            <Label htmlFor="due-now-note" className="text-sm font-medium">
-              Due Now note
-            </Label>
-            <Textarea
-              id="due-now-note"
-              value={currentDueNowNote}
-              onChange={(e) =>
-                setDraft(buildDraft({ dueNowNote: e.target.value }))
-              }
-              disabled={isPending}
-              rows={3}
-              placeholder="Shipping description for items due now"
-              className="resize-y text-sm"
-            />
-            <p className="text-xs text-alternate/60">
-              Shown below the Total Due Now amount on checkout.
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="due-later-note" className="text-sm font-medium">
-              Due Later note
-            </Label>
-            <Textarea
-              id="due-later-note"
-              value={currentDueLaterNote}
-              onChange={(e) =>
-                setDraft(buildDraft({ dueLaterNote: e.target.value }))
-              }
-              disabled={isPending}
-              rows={3}
-              placeholder="Shipping description for pre-order items due later"
-              className="resize-y text-sm"
-            />
-            <p className="text-xs text-alternate/60">
-              Shown below the Due Later amount when pre-order items are in the
-              cart.
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <Label
-              htmlFor="preorder-shipping-note"
-              className="text-sm font-medium"
-            >
-              Pre-Order Items note
-            </Label>
-            <Textarea
-              id="preorder-shipping-note"
-              value={currentPreOrderShippingNote}
-              onChange={(e) =>
-                setDraft(buildDraft({ preOrderShippingNote: e.target.value }))
-              }
-              disabled={isPending}
-              rows={3}
-              placeholder="Description shown under Pre-Order Items shipping"
-              className="resize-y text-sm"
-            />
-            <p className="text-xs text-alternate/60">
-              Shown under the Pre-Order Items heading in the shipping section.
-            </p>
-          </div>
-
-          <Button
-            type="button"
-            size="lg"
-            onClick={handleSave}
-            disabled={isPending}
-            className="w-full sm:w-auto"
-          >
-            {isPending ? (
-              <>
-                <Spinner className="mr-2" />
-                Saving...
-              </>
-            ) : (
-              "Save Checkout Notes"
-            )}
-          </Button>
-        </CardContent>
-      </Card>
-
-      <div className="space-y-4">
-        <div>
-          <h2 className="text-lg font-medium text-alternate">Warehouses</h2>
+        <TabsPanel value="warehouses" className="max-w-3xl space-y-4">
           <p className="text-sm text-alternate/70">
-            Ship-from addresses for rate calculation. Ship-ready orders always
-            use East Coast.
+            Ship-ready orders always ship from East Coast. Pre-orders and
+            ship-later orders ship from the default you choose here.
           </p>
+          {warehouseItems.map(({ warehouse, form, errors }) => (
+            <WarehouseCard
+              key={warehouse.code}
+              warehouse={warehouse}
+              form={form}
+              errors={showErrors ? errors : {}}
+              isOpen={openWarehouse === warehouse.code}
+              takenLocationIds={warehouseItems
+                .filter((item) => item.warehouse.code !== warehouse.code)
+                .flatMap((item) => [
+                  item.warehouse.shopifyLocationId ?? "",
+                  item.form.shopifyLocationId,
+                ])
+                .filter(Boolean)}
+              disabled={isBusy}
+              onToggle={() =>
+                setOpenWarehouse((prev) =>
+                  prev === warehouse.code ? null : warehouse.code
+                )
+              }
+              onMakeDefault={() =>
+                changeDefault(
+                  warehouse.code,
+                  warehouses.find((item) => item.isDefault)?.code
+                )
+              }
+              onChange={(field, value) =>
+                setWarehouseDrafts((prev) => ({
+                  ...prev,
+                  [warehouse.code]: {
+                    ...prev[warehouse.code],
+                    [field]: value,
+                  },
+                }))
+              }
+            />
+          ))}
+        </TabsPanel>
+      </Tabs>
+
+      {isDirty && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-white px-4 py-3 shadow-[0_-4px_16px_rgb(0_0_0/0.06)] sm:px-6 xl:left-64">
+          <div className="flex max-w-6xl flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-alternate" role="status">
+              Unsaved: {unsaved.join(", ")}
+            </p>
+            <div className="flex gap-3">
+              <Button
+                type="button"
+                size="lg"
+                variant="outline"
+                onClick={handleDiscard}
+                disabled={isBusy}
+              >
+                Discard
+              </Button>
+              <Button
+                type="button"
+                size="lg"
+                onClick={handleSave}
+                disabled={isBusy}
+                className="border-[#2E7F9C] bg-[#2E7F9C] hover:bg-[#2E7F9C]/90"
+              >
+                {isSaving && <Spinner />}
+                {isSaving ? "Saving..." : "Save changes"}
+              </Button>
+            </div>
+          </div>
         </div>
-
-        {warehouses && <DefaultWarehouseCard warehouses={warehouses} />}
-
-        {warehouses?.map((warehouse) => (
-          <WarehouseCard key={warehouse.code} warehouse={warehouse} />
-        ))}
-      </div>
+      )}
     </div>
   )
 }

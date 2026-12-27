@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { queryKeys } from "@/lib/query/query-keys"
 import { settingsService } from "@/lib/services/settings.service"
 
-import type { UpdateCheckoutNotesInput, UpdateWarehouseInput, WarehouseCode } from "@/types/settings"
+import type { UpdateCheckoutNotesInput, UpdateWarehouseInput, Warehouse, WarehouseCode } from "@/types/settings"
 
 export function useCheckoutNotes() {
   return useQuery({
@@ -28,7 +28,8 @@ export function useUpdateCheckoutNotes() {
   return useMutation({
     mutationFn: (input: UpdateCheckoutNotesInput) =>
       settingsService.updateSettings(input),
-    onSuccess: () => {
+    onSuccess: (settings) => {
+      queryClient.setQueryData(queryKeys.settings.admin(), settings)
       queryClient.invalidateQueries({ queryKey: queryKeys.settings.all })
     },
   })
@@ -41,13 +42,34 @@ export function useWarehouses() {
   })
 }
 
-export function useUpdateWarehouse(code: WarehouseCode) {
+export function useShopifyLocations() {
+  return useQuery({
+    queryKey: queryKeys.settings.shopifyLocations(),
+    queryFn: () => settingsService.getShopifyLocations(),
+    staleTime: 60 * 1000,
+    meta: { suppressErrorToast: true },
+  })
+}
+
+export function useUpdateWarehouse() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (input: UpdateWarehouseInput) =>
-      settingsService.updateWarehouse(code, input),
-    onSuccess: () => {
+    mutationFn: ({
+      code,
+      input,
+    }: {
+      code: WarehouseCode
+      input: UpdateWarehouseInput
+    }) => settingsService.updateWarehouse(code, input),
+    onSuccess: (updated) => {
+      queryClient.setQueryData<Warehouse[]>(
+        queryKeys.settings.warehouses(),
+        (warehouses) =>
+          warehouses?.map((warehouse) =>
+            warehouse.code === updated.code ? updated : warehouse
+          )
+      )
       queryClient.invalidateQueries({ queryKey: queryKeys.settings.warehouses() })
     },
   })

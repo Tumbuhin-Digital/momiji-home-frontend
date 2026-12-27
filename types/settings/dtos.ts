@@ -25,7 +25,22 @@ export interface WarehouseDto {
   country: string
   shipstation_warehouse_id?: string | null
   ground_service_code?: string | null
+  shopify_location_id?: string | null
   is_default: boolean
+}
+
+export interface ShopifyLocationListDto {
+  locations: {
+    id: string
+    name: string
+    is_primary: boolean
+    phone: string
+    address1: string
+    city: string
+    state: string
+    zip: string
+    country: string
+  }[]
 }
 
 export interface WarehouseListDto {
@@ -42,4 +57,6 @@ export interface UpdateWarehouseDto {
   country: string
   shipstation_warehouse_id?: string | null
   ground_service_code?: string | null
+  /** Empty string disconnects the warehouse. */
+  shopify_location_id: string
 }

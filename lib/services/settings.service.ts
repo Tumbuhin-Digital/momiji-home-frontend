@@ -6,6 +6,8 @@ import type {
   CheckoutNotesDto,
   UpdateCheckoutNotesDto,
   UpdateCheckoutNotesInput,
+  ShopifyLocation,
+  ShopifyLocationListDto,
   UpdateWarehouseDto,
   UpdateWarehouseInput,
   Warehouse,
@@ -84,6 +86,7 @@ function mapWarehouse(dto: WarehouseDto): Warehouse {
     country: dto.country,
     shipstationWarehouseId: dto.shipstation_warehouse_id,
     groundServiceCode: dto.ground_service_code,
+    shopifyLocationId: dto.shopify_location_id,
     isDefault: dto.is_default,
   }
 }
@@ -99,6 +102,7 @@ function mapUpdateWarehouseInput(input: UpdateWarehouseInput): UpdateWarehouseDt
     country: input.country,
     shipstation_warehouse_id: input.shipstationWarehouseId || null,
     ground_service_code: input.groundServiceCode || null,
+    shopify_location_id: input.shopifyLocationId || "",
   }
 }
 
@@ -130,6 +134,21 @@ async function updateWarehouse(
   return mapWarehouse(response.data)
 }
 
+async function getShopifyLocations(): Promise<ShopifyLocation[]> {
+  const response = await apiClient.get<BaseResponse<ShopifyLocationListDto>>(
+    "/settings/warehouses/locations"
+  )
+
+  if (!response.data?.locations) {
+    throw new Error("Failed to get Shopify locations")
+  }
+
+  return response.data.locations.map(({ is_primary, ...location }) => ({
+    ...location,
+    isPrimary: is_primary,
+  }))
+}
+
 async function setDefaultWarehouse(code: WarehouseCode): Promise<Warehouse[]> {
   const response = await apiClient.put<
     BaseResponse<WarehouseListDto>,
@@ -150,4 +169,5 @@ export const settingsService = {
   getWarehouses,
   updateWarehouse,
   setDefaultWarehouse,
+  getShopifyLocations,
 }

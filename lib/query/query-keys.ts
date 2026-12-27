@@ -94,6 +94,7 @@ const queryKeys = {
     checkoutNotes: () => ["settings", "checkout-notes"] as const,
     admin: () => ["settings", "admin"] as const,
     warehouses: () => ["settings", "warehouses"] as const,
+    shopifyLocations: () => ["settings", "shopify-locations"] as const,
   },
   sync: {
     all: ["sync"] as const,
