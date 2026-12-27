@@ -14,6 +14,13 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Spinner } from "@/components/ui/spinner"
 
@@ -23,7 +30,7 @@ import {
 } from "@/hooks/use-orders"
 import { shippingErrorDescription } from "@/lib/shipping-error"
 import { formatCurrency } from "@/lib/utils"
-import { warehouseLabel } from "@/lib/warehouse"
+import { WAREHOUSE_ITEMS, warehouseLabel, type WarehouseCode } from "@/lib/warehouse"
 
 import type { PreorderCalculateShippingModalProps } from "@/types/orders"
 import type {
@@ -145,10 +152,17 @@ export function PreorderCalculateShippingModal({
   // Origin is an order-level fact, not a per-group amount: the backend inherits it from the
   // checkout row when rating a batch group that has no shipment yet, so mirror that instead
   // of falling back to the "east" default and labelling the wrong warehouse.
-  const warehouseOrigin =
+  const savedOrigin: WarehouseCode =
     shipment?.warehouseOrigin ??
     order.preorderShipment?.warehouseOrigin ??
     "east"
+  const [warehouseOrigin, setWarehouseOrigin] =
+    useState<WarehouseCode>(savedOrigin)
+  const originChanged = warehouseOrigin !== savedOrigin
+  // The balance request already billed this group's shipping from the saved warehouse.
+  const originLocked = Boolean(
+    shipment?.invoiceSentAt || shipment?.invoiceUrl || shipment?.invoicePaidAt
+  )
   const checkoutEstimate = shipment?.estimatedShipping
   const [finalPrice, setFinalPrice] = useState<string>(() =>
     initialFinalPrice(shipment)
@@ -226,11 +240,26 @@ export function PreorderCalculateShippingModal({
     )
   }
 
+  const handleOriginChange = (next: string | null) => {
+    if ((next !== "east" && next !== "west") || next === warehouseOrigin) return
+    setWarehouseOrigin(next)
+    // The price belongs to the previous warehouse, so it has to be set again.
+    setFinalPrice(next === savedOrigin ? initialFinalPrice(shipment) : "")
+    setCurrentEstimate(undefined)
+    setCurrentBaseCost(undefined)
+    setCurrentBufferAmount(undefined)
+    setRateCalculatedAt(
+      next === savedOrigin ? shipment?.rateCalculatedAt : undefined
+    )
+    setSaveError(undefined)
+  }
+
   const handleCalculate = async () => {
     setSaveError(undefined)
     try {
       const res = await calculateShipping.mutateAsync({
         batch_id: batchId ?? null,
+        warehouse_origin: originChanged ? warehouseOrigin : undefined,
         packing: packing.map((p) => {
           const itemQty =
             items.find((i) => i.productId === p.lineItemId)?.quantity ?? 0
@@ -268,7 +297,7 @@ export function PreorderCalculateShippingModal({
         }))
       )
       // Pre-fill final price from buffered rate (carrier + 10%); admin can edit before save.
-      if (!shipment?.finalShippingPrice) {
+      if (originChanged || !shipment?.finalShippingPrice) {
         setFinalPrice(res.estimated_shipping)
       }
     } catch (error: unknown) {
@@ -290,6 +319,7 @@ export function PreorderCalculateShippingModal({
     try {
       await updateShipping.mutateAsync({
         batch_id: batchId ?? null,
+        warehouse_origin: originChanged ? warehouseOrigin : undefined,
         final_shipping_price: price,
         shipping_notes: notes,
         packing: packing.map((p) => {
@@ -484,11 +514,53 @@ export function PreorderCalculateShippingModal({
               enter the Unishippers final shipping price below.
             </p>
 
-            <div className="mb-4 flex justify-between gap-4 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
-              <span className="text-slate-600">Warehouse origin</span>
-              <span className="font-medium text-slate-900">
-                {warehouseLabel(warehouseOrigin)}
-              </span>
+            <div className="mb-4 space-y-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+              <div className="flex items-center justify-between gap-4">
+                <Label
+                  htmlFor="modal-warehouse-origin"
+                  className="font-normal text-slate-600"
+                >
+                  Warehouse origin
+                </Label>
+                {originLocked ? (
+                  <span className="font-medium text-slate-900">
+                    {warehouseLabel(warehouseOrigin)}
+                  </span>
+                ) : (
+                  <Select
+                    value={warehouseOrigin}
+                    onValueChange={handleOriginChange}
+                    disabled={isBusy}
+                    items={WAREHOUSE_ITEMS}
+                  >
+                    <SelectTrigger
+                      id="modal-warehouse-origin"
+                      className="w-48 bg-white"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {WAREHOUSE_ITEMS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
+              {originLocked && (
+                <p className="text-xs text-slate-500">
+                  The second payment was already requested, so the warehouse can
+                  no longer be changed.
+                </p>
+              )}
+              {originChanged && (
+                <p className="text-xs text-amber-700">
+                  Calculate shipping again from this warehouse, or enter the new
+                  price. The change is saved together with the price.
+                </p>
+              )}
             </div>
 
             <Button

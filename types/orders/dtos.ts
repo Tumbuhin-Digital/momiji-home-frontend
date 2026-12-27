@@ -71,6 +71,8 @@ export interface PreorderShipmentDto {
 export interface CalculatePreorderShippingRequest {
   batch_id?: string | null
   packing: PackingItemDto[]
+  /** Rates from another warehouse without saving it. */
+  warehouse_origin?: "east" | "west"
 }
 
 export interface CalculatePreorderShippingResponse {
@@ -91,6 +93,8 @@ export interface UpdatePreorderShippingRequest {
   final_shipping_price: number
   shipping_notes?: string
   packing?: PackingItemDto[]
+  /** Moves the group to this warehouse at the final price sent here. */
+  warehouse_origin?: "east" | "west"
 }
 
 export type FulfillmentSegmentKindDto =

@@ -55,8 +55,7 @@ export function DraftOrderEditPanel({
 
   const shipReady = lines.filter((line) => line.fulfillmentType === "ship_ready")
   const preOrder = lines.filter((line) => line.fulfillmentType === "pre_order")
-  const treatAllAsPreOrder =
-    draft.ship_together && shipReady.length > 0 && preOrder.length > 0
+  const treatAllAsPreOrder = draft.ship_together && shipReady.length > 0
 
   const address = draft.shipping_address
   const ratesAddressReady = Boolean(address?.zip && address.country)
@@ -94,7 +93,11 @@ export function DraftOrderEditPanel({
     {
       ...ratesAddress,
       segment: "pre_order",
-      origin: draft.origin === "west" ? "west" : "east",
+      // A draft without pre-orders has no origin yet; the backend then uses the default.
+      origin:
+        draft.origin === "west" || draft.origin === "east"
+          ? draft.origin
+          : undefined,
       line_items: preOrderLineItems,
     },
     {

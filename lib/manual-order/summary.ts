@@ -74,9 +74,7 @@ export function computeManualOrderSummary(
   )
 
   const treatAllAsPreOrder =
-    Boolean(input.shipTogether) &&
-    input.shipReady.length > 0 &&
-    input.preOrder.length > 0
+    Boolean(input.shipTogether) && input.shipReady.length > 0
 
   const shipReadyTotal = treatAllAsPreOrder ? 0 : shipReadyFull
   const preorderDeposit = treatAllAsPreOrder

@@ -130,10 +130,24 @@ async function updateWarehouse(
   return mapWarehouse(response.data)
 }
 
+async function setDefaultWarehouse(code: WarehouseCode): Promise<Warehouse[]> {
+  const response = await apiClient.put<
+    BaseResponse<WarehouseListDto>,
+    { code: WarehouseCode }
+  >("/settings/warehouses/default", { code })
+
+  if (!response.data?.warehouses) {
+    throw new Error("Failed to set the default warehouse")
+  }
+
+  return response.data.warehouses.map(mapWarehouse)
+}
+
 export const settingsService = {
   getCheckoutNotes,
   getSettings,
   updateSettings,
   getWarehouses,
   updateWarehouse,
+  setDefaultWarehouse,
 }

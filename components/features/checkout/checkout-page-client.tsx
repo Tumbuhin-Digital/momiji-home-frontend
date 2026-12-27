@@ -58,7 +58,6 @@ import {
   CheckoutShippingSegment,
   LTL_SHIPPING_MESSAGE,
   segmentBatchLabel,
-  type WarehouseCode,
 } from "@/components/features/checkout/checkout-shipping-segment"
 import { WaitingPaymentOverlay } from "@/components/features/checkout/waiting-payment-overlay"
 import { allowCheckoutNavigation } from "@/hooks/use-before-unload"
@@ -179,7 +178,6 @@ function buildCheckoutCreateInput(
   values: CheckoutFormValues,
   options: {
     acceptBatchDepletion: boolean
-    origin?: "east" | "west"
     shipTogether?: boolean
   }
 ): CheckoutCreateInput {
@@ -198,7 +196,6 @@ function buildCheckoutCreateInput(
     shipping_method: values.shippingMethod || "",
     state: normalizedState,
     zip: values.zipCode,
-    origin: options.origin,
     same_as_shipping: values.sameAsShipping,
     ship_together: options.shipTogether || undefined,
   }
@@ -339,7 +336,6 @@ export default function CheckoutPageClient() {
   const [isParsingAddress, setIsParsingAddress] = useState(false)
   const [parsingProgress, setParsingProgress] = useState(0)
   const [hasFlushedCart, setHasFlushedCart] = useState(false)
-  const [preorderOrigin, setPreorderOrigin] = useState<WarehouseCode>("west")
   const [checkoutBatchDepletion, setCheckoutBatchDepletion] = useState<
     import("@/types/batches").BatchDepletion | null
   >(null)
@@ -387,7 +383,8 @@ export default function CheckoutPageClient() {
   const preOrderItems = cartData?.pre_order || []
   const allItemsLength = shipReadyItems.length + preOrderItems.length
   const isMixedCart = shipReadyItems.length > 0 && preOrderItems.length > 0
-  const treatAllAsPreOrder = isMixedCart && shipTogether
+  const canShipLater = shipReadyItems.length > 0
+  const treatAllAsPreOrder = canShipLater && shipTogether
   const deferShipReadyShipping = treatAllAsPreOrder
   const shipTogetherBatchLabels = [
     ...new Set(
@@ -478,7 +475,6 @@ export default function CheckoutPageClient() {
     {
       ...ratesAddressInput,
       segment: "pre_order",
-      origin: preorderOrigin,
       ...(combinedPreOrderRateLineItems
         ? { line_items: combinedPreOrderRateLineItems }
         : {}),
@@ -596,10 +592,10 @@ export default function CheckoutPageClient() {
   }, [])
 
   useEffect(() => {
-    if (!isMixedCart && shipTogether) {
+    if (!canShipLater && shipTogether) {
       setShipTogether(false)
     }
-  }, [isMixedCart, shipTogether])
+  }, [canShipLater, shipTogether])
 
   useEffect(() => {
     if (!hasFlushedCart || !shouldRefreshShipping) return
@@ -716,7 +712,6 @@ export default function CheckoutPageClient() {
         if (formValues.shippingMethod) {
           payload.shipping_method = formValues.shippingMethod
         }
-        payload.origin = preorderOrigin
 
         const summary = await checkoutSummaryMutation.mutateAsync(payload)
 
@@ -771,7 +766,6 @@ export default function CheckoutPageClient() {
     formValues.lastName,
     formValues.phone,
     preOrderItems.length,
-    preorderOrigin,
     treatAllAsPreOrder,
   ])
 
@@ -875,7 +869,6 @@ export default function CheckoutPageClient() {
         await createCheckoutMutation.mutateAsync(
           buildCheckoutCreateInput(values, {
             acceptBatchDepletion: alreadyAcceptedBatchDepletion,
-            origin: preOrderItems.length > 0 ? preorderOrigin : undefined,
             shipTogether: deferShipReadyShipping,
           })
         )
@@ -938,7 +931,6 @@ export default function CheckoutPageClient() {
             acceptBatchDepletion: preOrderItems.some((item) =>
               hasAcceptedBatchDepletion(item.variant_id)
             ),
-            origin: preOrderItems.length > 0 ? preorderOrigin : undefined,
             shipTogether: deferShipReadyShipping,
           })
         )
@@ -1013,7 +1005,6 @@ export default function CheckoutPageClient() {
         await createCheckoutMutation.mutateAsync(
           buildCheckoutCreateInput(pendingCheckoutValues, {
             acceptBatchDepletion: true,
-            origin: preOrderItems.length > 0 ? preorderOrigin : undefined,
             shipTogether: deferShipReadyShipping,
           })
         )
@@ -1801,7 +1792,7 @@ export default function CheckoutPageClient() {
                 )}
               </section>
 
-              {isMixedCart && (
+              {canShipLater && (
                 <div
                   role="button"
                   tabIndex={0}
@@ -1827,7 +1818,9 @@ export default function CheckoutPageClient() {
                     />
                     <div className="space-y-1">
                       <p className="text-sm leading-snug font-medium">
-                        Ship all items together with pre-order batch
+                        {isMixedCart
+                          ? "Ship all items together with pre-order batch"
+                          : "Ship later with our next shipment"}
                         {shipTogetherBatchLabels.length > 0
                           ? ` (${shipTogetherBatchLabels.join(", ")})`
                           : ""}
@@ -1863,18 +1856,21 @@ export default function CheckoutPageClient() {
                 <CheckoutShippingSegment
                   title={
                     treatAllAsPreOrder
-                      ? "All Items (Ship Together)"
+                      ? isMixedCart
+                        ? "All Items (Ship Together)"
+                        : "All Items (Ship Later)"
                       : "Pre-Order Items"
                   }
                   description={
                     treatAllAsPreOrder
-                      ? "All items ship together with your pre-order batch. Shipping is billed with the second payment."
+                      ? isMixedCart
+                        ? "All items ship together with your pre-order batch. Shipping is billed with the second payment."
+                        : "All items ship later with our next shipment. Half of the shipping is charged now, the rest with the second payment."
                       : checkoutNotes?.preOrderShippingNote ||
                         "You will be notified when our next shipment arrives in the US"
                   }
                   batchLabel={preOrderBatchLabel}
-                  warehouseValue={preorderOrigin}
-                  onWarehouseChange={setPreorderOrigin}
+                  hideWarehouse
                   ratesEnabled={ratesEnabledBase}
                   isLoading={isLoadingPreOrderRates}
                   isError={isPreOrderRatesError}

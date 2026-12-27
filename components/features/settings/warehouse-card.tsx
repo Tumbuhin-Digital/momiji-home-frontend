@@ -114,7 +114,7 @@ export function WarehouseCard({ warehouse }: WarehouseCardProps) {
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-lg font-medium text-alternate">{title}</h2>
           {warehouse.isDefault && (
-            <Badge variant="secondary">Default (ship-ready origin)</Badge>
+            <Badge variant="secondary">Pre-order default</Badge>
           )}
         </div>
 

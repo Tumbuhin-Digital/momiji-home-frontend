@@ -52,3 +52,15 @@ export function useUpdateWarehouse(code: WarehouseCode) {
     },
   })
 }
+
+export function useSetDefaultWarehouse() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (code: WarehouseCode) =>
+      settingsService.setDefaultWarehouse(code),
+    onSuccess: (warehouses) => {
+      queryClient.setQueryData(queryKeys.settings.warehouses(), warehouses)
+    },
+  })
+}

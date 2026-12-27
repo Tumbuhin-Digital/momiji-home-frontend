@@ -37,7 +37,7 @@ import { Separator } from "@/components/ui/separator"
 import { toastManager } from "@/components/ui/toast"
 
 import { useCreateManualOrder } from "@/hooks/use-manual-order"
-import { useCheckoutNotes } from "@/hooks/use-settings"
+import { useCheckoutNotes, useWarehouses } from "@/hooks/use-settings"
 import { useShippingRates, useValidateAddress } from "@/hooks/use-shipping"
 import {
   applyAddressFieldErrors,
@@ -250,7 +250,11 @@ function LineRow({
 
 export function ManualOrderPageClient() {
   const [pickerOpen, setPickerOpen] = useState(false)
-  const [preorderOrigin, setPreorderOrigin] = useState<WarehouseCode>("west")
+  const { data: warehouses, isLoading: isLoadingWarehouses } = useWarehouses()
+  const [chosenOrigin, setChosenOrigin] = useState<WarehouseCode | undefined>()
+  // Undefined when the settings could not be loaded: the backend then uses the default.
+  const preorderOrigin =
+    chosenOrigin ?? warehouses?.find((warehouse) => warehouse.isDefault)?.code
   const [shipTogether, setShipTogether] = useState(false)
   const [isParsingAddress, setIsParsingAddress] = useState(false)
   const [parsingProgress, setParsingProgress] = useState(0)
@@ -264,13 +268,14 @@ export function ManualOrderPageClient() {
     useManualOrderLines()
 
   const isMixedCart = shipReady.length > 0 && preOrder.length > 0
-  const treatAllAsPreOrder = isMixedCart && shipTogether
+  const canShipLater = shipReady.length > 0
+  const treatAllAsPreOrder = canShipLater && shipTogether
 
   useEffect(() => {
-    if (!isMixedCart && shipTogether) {
+    if (!canShipLater && shipTogether) {
       setShipTogether(false)
     }
-  }, [isMixedCart, shipTogether])
+  }, [canShipLater, shipTogether])
 
   const displayShipReady = useMemo(
     () => lines.filter((l) => l.fulfillmentType === "ship_ready"),
@@ -421,6 +426,7 @@ export function ManualOrderPageClient() {
     {
       enabled:
         ratesAddressReady &&
+        !isLoadingWarehouses &&
         combinedPreOrderLineItems.length > 0 &&
         (treatAllAsPreOrder || preOrder.length > 0),
     }
@@ -1138,7 +1144,7 @@ export function ManualOrderPageClient() {
           </section>
 
           <section className="space-y-4">
-            {isMixedCart && (
+            {canShipLater && (
               <div
                 role="button"
                 tabIndex={0}
@@ -1164,7 +1170,9 @@ export function ManualOrderPageClient() {
                   />
                   <div className="space-y-1">
                     <p className="text-sm leading-snug font-medium">
-                      Ship all items together with pre-order batch
+                      {isMixedCart
+                        ? "Ship all items together with pre-order batch"
+                        : "Ship later with our next shipment"}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       All items are charged as pre-order (50% deposit now).
@@ -1193,12 +1201,16 @@ export function ManualOrderPageClient() {
               <CheckoutShippingSegment
                 title={
                   treatAllAsPreOrder
-                    ? "All Items (Ship Together)"
+                    ? isMixedCart
+                      ? "All Items (Ship Together)"
+                      : "All Items (Ship Later)"
                     : "Pre-Order Items"
                 }
                 description={
                   treatAllAsPreOrder
-                    ? "All items ship together with your pre-order batch. Shipping is billed with the second payment."
+                    ? isMixedCart
+                      ? "All items ship together with your pre-order batch. Shipping is billed with the second payment."
+                      : "All items ship later with our next shipment. Half of the shipping is charged now, the rest with the second payment."
                     : checkoutNotes?.preOrderShippingNote ||
                       "You will be notified when our next shipment arrives in the US"
                 }
@@ -1209,7 +1221,7 @@ export function ManualOrderPageClient() {
                     : preOrder[0]?.batchLabel || "Pre-Order"
                 )}
                 warehouseValue={preorderOrigin}
-                onWarehouseChange={setPreorderOrigin}
+                onWarehouseChange={setChosenOrigin}
                 ratesEnabled={ratesAddressReady}
                 isLoading={preOrderRatesQuery.isLoading}
                 isError={preOrderRatesQuery.isError}

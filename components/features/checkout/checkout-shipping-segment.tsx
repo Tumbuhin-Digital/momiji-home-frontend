@@ -30,6 +30,9 @@ type CheckoutShippingSegmentProps = {
   description?: string
   batchLabel: string
   locked?: boolean
+  /** Customers do not choose or see the pre-order warehouse. */
+  hideWarehouse?: boolean
+  /** Undefined while the default warehouse is not known. */
   warehouseValue?: WarehouseCode
   onWarehouseChange?: (value: WarehouseCode) => void
   ratesEnabled: boolean
@@ -78,13 +81,13 @@ function WarehouseDisplay({
     )
   }
 
-  const selected =
-    WAREHOUSE_OPTIONS.find((option) => option.value === value) ??
-    WAREHOUSE_OPTIONS[0]
+  const selectedLabel =
+    WAREHOUSE_OPTIONS.find((option) => option.value === value)?.label ??
+    "Default warehouse"
 
   return (
     <Select
-      value={value}
+      value={value ?? null}
       onOpenChange={setIsOpen}
       onValueChange={(next) => {
         if (next === "east" || next === "west") {
@@ -100,7 +103,7 @@ function WarehouseDisplay({
       >
         <div className="flex w-full items-center justify-between gap-2">
           <div className="flex min-w-0 flex-col items-start gap-0.5 text-left">
-            <span className="text-sm font-normal">{selected.label}</span>
+            <span className="text-sm font-normal">{selectedLabel}</span>
             {/* <span className="truncate text-base font-medium text-foreground">
               {batchLabel}
             </span> */}
@@ -219,7 +222,8 @@ export function CheckoutShippingSegment({
   description,
   batchLabel,
   locked = false,
-  warehouseValue = "east",
+  hideWarehouse = false,
+  warehouseValue,
   onWarehouseChange,
   ratesEnabled,
   isLoading,
@@ -240,16 +244,23 @@ export function CheckoutShippingSegment({
           <p className="text-sm text-alternate/70">{description}</p>
         ) : null}
       </div>
-      <div className="flex flex-row items-stretch gap-2 lg:grid lg:grid-cols-[minmax(220px,280px)_1fr] lg:gap-4">
-        <div className="w-full min-w-0 flex-1 lg:contents">
-          <WarehouseDisplay
-            warehouseLabel={locked ? "East Coast 3PL" : warehouseLabel}
-            batchLabel={batchLabel}
-            locked={locked}
-            value={warehouseValue}
-            onChange={onWarehouseChange}
-          />
-        </div>
+      <div
+        className={cn(
+          "flex flex-row items-stretch gap-2 lg:grid lg:gap-4",
+          !hideWarehouse && "lg:grid-cols-[minmax(220px,280px)_1fr]"
+        )}
+      >
+        {!hideWarehouse && (
+          <div className="w-full min-w-0 flex-1 lg:contents">
+            <WarehouseDisplay
+              warehouseLabel={locked ? "East Coast 3PL" : warehouseLabel}
+              batchLabel={batchLabel}
+              locked={locked}
+              value={warehouseValue}
+              onChange={onWarehouseChange}
+            />
+          </div>
+        )}
         <RatesPanel
           ratesEnabled={ratesEnabled}
           isLoading={isLoading}

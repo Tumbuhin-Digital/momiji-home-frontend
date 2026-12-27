@@ -12,6 +12,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 
+import { DefaultWarehouseCard } from "@/components/features/settings/default-warehouse-card"
 import { WarehouseCard } from "@/components/features/settings/warehouse-card"
 import {
   useSettings,
@@ -327,6 +328,8 @@ export default function SettingsClient() {
             use East Coast.
           </p>
         </div>
+
+        {warehouses && <DefaultWarehouseCard warehouses={warehouses} />}
 
         {warehouses?.map((warehouse) => (
           <WarehouseCard key={warehouse.code} warehouse={warehouse} />
